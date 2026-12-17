@@ -56,12 +56,12 @@ jobs:
 
               # Ensure FORMATS includes AU and AAX for Mac
               if "FORMATS" in content:
-                  formats_match = re.search(r"FORMATS\s+([^\)\n]+)", content)
+                  formats_match = re.search(r"(?m)^\s*FORMATS\s+(?!\$\{)([^\)\n]+)", content)
                   if formats_match:
                       raw_fmts = formats_match.group(1).split()
                       fmts = set(raw_fmts)
                       fmts.update(["VST3", "AU", "AAX", "Standalone"])
-                      new_fmts = "FORMATS " + " ".join(sorted(fmts))
+                      new_fmts = "    FORMATS " + " ".join(sorted(fmts))
                       content = content.replace(formats_match.group(0), new_fmts)
 
               if "AU_SANDBOX_SAFE" not in content and "juce_add_plugin" in content:
@@ -297,7 +297,7 @@ jobs:
 
           # Prepare postinstall script to strip quarantine, set permissions, and force AudioComponentRegistrar reload for Logic Pro
           mkdir -p pkgscripts
-          printf '#!/bin/bash\nset -e\nchmod -R 755 "/Library/Audio/Plug-Ins/Components" 2>/dev/null || true\nchmod -R 755 "/Library/Audio/Plug-Ins/VST3" 2>/dev/null || true\nchmod -R 755 "/Library/Application Support/Avid/Audio/Plug-Ins" 2>/dev/null || true\nxattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/Components" 2>/dev/null || true\nxattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/VST3" 2>/dev/null || true\nxattr -dr com.apple.quarantine "/Library/Application Support/Avid/Audio/Plug-Ins" 2>/dev/null || true\nkillall -9 AudioComponentRegistrar 2>/dev/null || true\nexit 0\n' > pkgscripts/postinstall
+          printf '#!/bin/bash\nset -e\nchmod -R 755 "/Library/Audio/Plug-Ins/Components" 2>/dev/null || true\nchmod -R 755 "/Library/Audio/Plug-Ins/VST3" 2>/dev/null || true\nchmod -R 755 "/Library/Application Support/Avid/Audio/Plug-Ins" 2>/dev/null || true\nxattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/Components" 2>/dev/null || true\nxattr -dr com.apple.quarantine "/Library/Audio/Plug-Ins/VST3" 2>/dev/null || true\nxattr -dr com.apple.quarantine "/Library/Application Support/Avid/Audio/Plug-Ins" 2>/dev/null || true\nxattr -dr com.apple.quarantine "/Applications/${PROJECT}.app" 2>/dev/null || true\nkillall -9 AudioComponentRegistrar 2>/dev/null || true\nexit 0\n' > pkgscripts/postinstall
           chmod +x pkgscripts/postinstall
 
           # Generate component plist and disable bundle relocation
