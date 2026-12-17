@@ -412,9 +412,59 @@ body.is-native-plugin .studio-only { display: none !important; }
 body.customer-locked .author-only { display: none !important; }
 body.customer-locked .editable-title { cursor: default !important; pointer-events: none; }
 body.customer-locked .editable-title:hover { border-color: transparent !important; background: transparent !important; }
-.falcon-gate-card { max-width: 440px; }
-.falcon-sub { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
-.falcon-status-msg { font-size: 12px; color: var(--gold-bright); min-height: 18px; }
+.falcon-gate-card {
+  max-width: 460px;
+  width: 92%;
+  background: linear-gradient(180deg, #1a202c 0%, #141923 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  padding: 30px 28px 24px;
+}
+.falcon-gate-inner { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.falcon-shield-badge {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: linear-gradient(135deg, #00a8ff 0%, #6c47ff 100%);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 20px rgba(45, 136, 255, 0.35);
+  margin-bottom: 16px;
+}
+.falcon-gate-title {
+  margin: 0; font-size: 20px; font-weight: 800; letter-spacing: 0.04em;
+  color: #f4f7fb; text-transform: uppercase;
+}
+.falcon-gate-subtitle {
+  margin-top: 4px; margin-bottom: 14px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.1em; color: #19a8ff; text-transform: uppercase;
+}
+.falcon-gate-desc {
+  margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: #9aa5b5; max-width: 370px;
+}
+.falcon-primary-btn {
+  width: 100%; margin-top: 14px; padding: 11px 16px; border: none; border-radius: 6px;
+  background: linear-gradient(90deg, #0095ff 0%, #0ea5e9 100%);
+  color: #ffffff; font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer; transition: filter 0.15s ease, transform 0.1s ease;
+}
+.falcon-primary-btn:hover { filter: brightness(1.08); }
+.falcon-primary-btn:active { transform: translateY(1px); }
+.falcon-machine-row {
+  width: 100%; margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.falcon-machine-text {
+  font-size: 11px; color: #7e8a9c; font-family: monospace;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.falcon-copy-btn {
+  padding: 5px 11px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06); color: #dce3ee; font-size: 11px; font-weight: 600;
+  cursor: pointer; flex-shrink: 0;
+}
+.falcon-copy-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.falcon-status-msg {
+  margin-top: 14px; font-size: 11.5px; font-weight: 600; color: #f59e0b; min-height: 16px;
+}
 .gold-mini { color: var(--gold-bright) !important; border-color: rgba(228, 180, 72, 0.45) !important; }
 .active-bank-badge {
   font-size: 10.5px; color: var(--teal); background: rgba(62, 196, 196, 0.10);

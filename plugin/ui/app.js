@@ -1958,13 +1958,18 @@ function bindEvents() {
   document.getElementById('btnCloseSeq').addEventListener('click', () => setViewMode('stage'));
   document.getElementById('btnOpenFalconAccess')?.addEventListener('click', () => {
     const msgEl = document.getElementById('falconStatusMsg');
-    if (msgEl) msgEl.textContent = 'Launching Falcon Access app...';
+    if (msgEl) msgEl.textContent = 'Opening Falcon Access... Waiting for activation signal...';
     sendNative('openFalconAccess', {});
   });
-  document.getElementById('btnCheckFalconActivation')?.addEventListener('click', () => {
-    const msgEl = document.getElementById('falconStatusMsg');
-    if (msgEl) msgEl.textContent = 'Checking Falcon Access activation...';
-    sendNative('checkFalconActivation', {});
+  document.getElementById('btnCopyMachineId')?.addEventListener('click', () => {
+    const id = state.falconMachineId || '';
+    if (!id) return;
+    navigator.clipboard?.writeText(id).catch(() => {});
+    const btn = document.getElementById('btnCopyMachineId');
+    if (btn) {
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy Machine ID'; }, 1500);
+    }
   });
 
   // Left My Library Drawer
@@ -2782,9 +2787,14 @@ async function init() {
       if (gate) {
         gate.classList.toggle('hidden', !state.falconLocked);
         const ptEl = document.getElementById('falconProductTitle');
-        if (ptEl) ptEl.textContent = state.pluginTitle;
-        const pidEl = document.getElementById('falconProductIdBadge');
-        if (pidEl) pidEl.textContent = state.falconProductId || 'panchathurya3';
+        if (ptEl) ptEl.textContent = (state.pluginTitle || 'Panchathurya 3').toUpperCase();
+        const descEl = document.getElementById('falconProductDescName');
+        if (descEl) descEl.textContent = state.pluginTitle || 'Panchathurya 3';
+        if (st.falconMachineId) {
+          state.falconMachineId = String(st.falconMachineId);
+          const midEl = document.getElementById('falconMachineIdText');
+          if (midEl) midEl.textContent = state.falconMachineId.slice(0, 14) + '...';
+        }
         const msgEl = document.getElementById('falconStatusMsg');
         if (msgEl && st.falconMessage) msgEl.textContent = st.falconMessage;
       }

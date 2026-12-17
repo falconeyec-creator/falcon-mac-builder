@@ -723,23 +723,35 @@
   <!-- Falcon Access Activation Gate Modal (Native Export License Verification) -->
   <div id="falconGateModal" class="modal-backdrop hidden">
     <div class="modal-card falcon-gate-card">
-      <div class="modal-head">
-        <h3>ACTIVATE VIA FALCON ACCESS</h3>
-      </div>
-      <div class="modal-body">
-        <p class="falcon-sub">Open <strong>Falcon Access</strong>, sign in to your account, and activate <strong id="falconProductTitle">Panchathurya 3</strong>.</p>
-        <div class="form-row">
-          <div style="padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(228,180,72,0.28);font-size:13px;color:#dfe5f0;display:flex;justify-content:space-between;align-items:center;">
-            <span>Product ID</span>
-            <strong id="falconProductIdBadge" style="color:#ffd878;font-family:monospace;">panchathurya3</strong>
-          </div>
+      <div class="falcon-gate-inner">
+        <div class="falcon-shield-badge" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <rect x="9.5" y="10.5" width="5" height="4.5" rx="1"/>
+            <path d="M10.5 10.5V9a1.5 1.5 0 0 1 3 0v1.5"/>
+          </svg>
         </div>
-        <p class="falcon-sub" style="margin-top:10px;opacity:0.8;">This plugin unlocks automatically once activated in Falcon Access.</p>
-        <div id="falconStatusMsg" class="falcon-status-msg"></div>
-      </div>
-      <div class="modal-foot" style="gap:10px;">
-        <button id="btnCheckFalconActivation" class="pill-btn">Check Activation</button>
-        <button id="btnOpenFalconAccess" class="pill-btn gold-cta">Open Falcon Access</button>
+        <h2 id="falconProductTitle" class="falcon-gate-title">PANCHATHURYA 3</h2>
+        <div class="falcon-gate-subtitle">PRODUCT ACTIVATION REQUIRED</div>
+        <p class="falcon-gate-desc">
+          <span id="falconProductDescName">Panchathurya 3</span> is protected by hardware binding and activates seamlessly through Falcon Access.
+        </p>
+        <p class="falcon-gate-desc">
+          Open Falcon Access, go to 'My Products', and click 'Activate'. This window will unlock automatically.
+        </p>
+        <button id="btnOpenFalconAccess" class="falcon-primary-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+            <polyline points="15 3 21 3 21 9"/>
+            <line x1="10" y1="14" x2="21" y2="3"/>
+          </svg>
+          <span>OPEN FALCON ACCESS</span>
+        </button>
+        <div class="falcon-machine-row">
+          <span class="falcon-machine-text">Machine ID: <span id="falconMachineIdText">...</span></span>
+          <button id="btnCopyMachineId" class="falcon-copy-btn">Copy Machine ID</button>
+        </div>
+        <div id="falconStatusMsg" class="falcon-status-msg">Waiting for Falcon Access activation signal...</div>
       </div>
     </div>
   </div>

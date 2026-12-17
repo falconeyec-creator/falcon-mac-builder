@@ -215,6 +215,7 @@ void PanchathuryaAudioProcessorEditor::pushFullState(const juce::String& falconM
     root->setProperty("falconRequired", audioProcessor.isLicenseRequired());
     root->setProperty("falconLocked", audioProcessor.isLicenseRequired() && !audioProcessor.isPluginActivated());
     root->setProperty("falconProductId", cfg.falconProductId);
+    root->setProperty("falconMachineId", panchathurya::LicenseManager::getMachineId());
     if (falconMsg.isNotEmpty())
         root->setProperty("falconMessage", falconMsg);
 
