@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panchathurya 3 — Sonic Atlas Edition Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Bar (Exact Sonic Atlas Symmetry + Studio Builder Quick Pills) -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btnOptions" class="sa-options-btn">Options</button>
+        <div class="view-switch">
+          <button id="btnAtlas" class="pill-btn icon-pill author-only" title="My Library / Atlas"><span data-icon="globe"></span></button>
+          <button id="btnStage" class="pill-btn active"><span data-icon="stageKeys"></span><span>Stage</span></button>
+        </div>
+        <button id="btnAboutOpen" class="pill-btn plain-top" title="About &amp; Team Credits"><span>About</span></button>
+        <button id="btnScanFolder" class="pill-btn subtle-action author-only" title="Load WAV Folder"><span data-icon="folderWav"></span><span>WAVs</span></button>
+        <button id="btnQuickBg" class="pill-btn subtle-action author-only" title="Change Background Image"><span data-icon="imageBg"></span><span>BG</span></button>
+        <button id="btnSaveProjTop" class="pill-btn subtle-action author-only studio-only" title="Save Project (.p3proj.json) [Ctrl+S]"><span>Save</span></button>
+        <button id="btnOpenProjTop" class="pill-btn subtle-action author-only studio-only" title="Open Saved Project (.p3proj.json)"><span>Open</span></button>
+        <button id="btnNewInstTop" class="pill-btn subtle-action gold-mini author-only studio-only" title="Create New Blank Instrument Bank"><span>+ Inst</span></button>
+      </div>
+
+      <div class="brand-logo editable-title" id="brandLogo" title="Click to rename your VST Plugin">P A N C H A T H U R Y A &nbsp; v 3</div>
+
+      <div class="topbar-right">
+        <button id="btnExportOpen" class="pill-btn gold-cta author-only studio-only"><span data-icon="exportPlug"></span><span>Export VST3</span></button>
+        <button id="btnSeqTop" class="pill-btn plain-top plugin-only" title="Thala Sequencer"><span data-icon="seqGrid"></span><span>Thala Sequencer</span></button>
+        <button id="btnEditToggle" class="pill-btn plain-top author-only"><span data-icon="slidersEdit"></span><span>Edit</span></button>
+        <button id="btnSettingsOpen" class="pill-btn icon-only" title="Settings"><span data-icon="settingsGear"></span></button>
+        <div id="masterMeterBox" class="meter-box" title="Master Output Volume (Drag left/right or scroll, Double-click = 0.0 dB)">
+          <div class="meter-track"><div id="meterL" class="meter-fill"></div></div>
+          <div class="meter-track"><div id="meterR" class="meter-fill"></div></div>
+          <div id="masterVolFill" class="meter-vol-line"></div>
+          <div id="masterVolThumb" class="meter-tri" data-icon="peakTri"></div>
+          <div id="masterVolTip" class="meter-vol-tip">0.0 dB</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Stage Canvas -->
+    <main class="stage-container">
+      <div id="stageBg" class="stage-bg"></div>
+      <div class="stage-vignette"></div>
+
+      <!-- Left My Library Drawer (Matches Screenshot 6) -->
+      <aside id="leftDrawer" class="left-drawer author-only">
+        <div class="lib-header">
+          <div class="lib-title"><span data-icon="seqGrid"></span><span>My Library</span></div>
+          <div class="lib-tools">
+            <button id="btnLibSearchToggle" class="icon-mini-btn" title="Search WAVs"><span data-icon="search"></span></button>
+            <button id="btnDrawerPickFolder" class="icon-mini-btn" title="Scan WAV Folder"><span data-icon="refresh"></span></button>
+            <button id="btnAutoMapFolder" class="icon-mini-btn" title="Auto-Map Folder to 24 Keys"><span data-icon="autoMap"></span></button>
+          </div>
+        </div>
+        <div class="lib-pack-card" id="libPackCard">
+          <div class="lib-pack-thumb" id="libPackThumb"></div>
+          <div class="lib-pack-badge"><span class="dot-gold"></span><span>Hold Any Row to Play • Release Stops</span></div>
+        </div>
+        <div class="drawer-tabs">
+          <button id="tabLibKeys" class="drawer-tab-btn active">Keys (24)</button>
+          <button id="tabLibWavs" class="drawer-tab-btn">WAV Pool</button>
+          <button id="btnBatchWav" class="tiny-btn gold">+ Add WAVs</button>
+        </div>
+        <div class="drawer-inst-bar">
+          <input id="drawerInstInput" type="text" list="instSuggestions" class="dark-input compact" placeholder="Type Instrument (e.g. Geta Bera)" value="" />
+          <select id="drawerVarSelect" class="dark-select mini">
+            <option value="Loops">Loops</option>
+            <option value="Fills">Fills</option>
+            <option value="Oneshot">Oneshot</option>
+          </select>
+          <button id="btnDrawerNewInst" class="tiny-btn gold" title="Create fresh blank bank for this Instrument without overwriting previous instruments">+ New</button>
+          <button id="btnDrawerDelInst" class="tiny-btn danger-mini" title="Delete current Instrument Bank">Del</button>
+        </div>
+        <div id="activeBankBadge" class="active-bank-badge">Bank: Temple Ensemble • Loops</div>
+        <input id="libSearchInput" type="text" class="dark-input compact" placeholder="Filter samples..." />
+        <div id="drawerLibList" class="drawer-list animated-scroll"></div>
+      </aside>
+      <button id="drawerTab" class="drawer-tab author-only" title="My Library">
+        <span class="tab-bars"><i></i><i></i><i></i></span><span class="tab-chev" data-icon="chevronRight"></span>
+      </button>
+
+      <!-- Centered Preset Pill + 2-Column Preset Browser Popover (Screenshots 2 & 3) -->
+      <div class="preset-bar">
+        <button id="btnFav" class="preset-icon-btn" title="Favourite"><span data-icon="heartOutline"></span></button>
+        <button id="btnPresetDropdown" class="preset-name-btn">PT - Temple Ensemble (120 A)</button>
+        <button id="btnPrevPreset" class="preset-icon-btn" title="Previous Preset"><span data-icon="chevronLeft"></span></button>
+        <button id="btnNextPreset" class="preset-icon-btn" title="Next Preset"><span data-icon="chevronRight"></span></button>
+      </div>
+
+      <datalist id="instSuggestions">
+        <option value="Temple Ensemble"></option>
+        <option value="Geta Bera"></option>
+        <option value="Yak Bera"></option>
+        <option value="Dawula"></option>
+        <option value="Thammattama"></option>
+        <option value="Udakkiya"></option>
+        <option value="Rabana"></option>
+        <option value="Thalampata"></option>
+        <option value="Horanawa"></option>
+        <option value="Bansuri Flute"></option>
+        <option value="Sitar"></option>
+        <option value="Veena"></option>
+        <option value="Hakgediya"></option>
+      </datalist>
+
+      <div id="presetPopover" class="preset-popover hidden">
+        <div class="preset-col-cat">
+          <div class="pop-head">INSTRUMENTS</div>
+          <div id="presetCatList" class="cat-list animated-scroll"></div>
+        </div>
+        <div class="preset-col-list">
+          <div class="pop-head-row">
+            <span>VARIATION &amp; PRESETS</span>
+            <div class="var-filter-pills" id="varFilterPills">
+              <button class="var-pill active" data-var="All">All</button>
+              <button class="var-pill" data-var="Loops">Loops</button>
+              <button class="var-pill" data-var="Fills">Fills</button>
+              <button class="var-pill" data-var="Oneshot">Oneshot</button>
+            </div>
+          </div>
+          <div id="presetAuthorBar" class="preset-author-bar author-only">
+            <div class="author-row">
+              <input id="authorInstInput" type="text" list="instSuggestions" class="dark-input compact" placeholder="Instrument name (e.g. Geta Bera)" />
+              <select id="authorVarSelect" class="dark-select mini">
+                <option value="Loops">Loops</option>
+                <option value="Fills">Fills</option>
+                <option value="Oneshot">Oneshot</option>
+              </select>
+            </div>
+            <div class="author-row">
+              <input id="authorPresetInput" type="text" class="dark-input compact" placeholder="Preset label (optional)..." />
+              <button id="btnNewPreset" class="tiny-btn gold">+ Blank Bank</button>
+              <button id="btnCreateInstWavs" class="tiny-btn teal-btn">+ New &amp; WAVs</button>
+            </div>
+          </div>
+          <div id="presetItemsList" class="preset-items animated-scroll"></div>
+          <div class="pop-foot">Select Instrument &amp; Variation (Loops / Fills / Oneshot)</div>
+        </div>
+      </div>
+
+      <!-- Stage Center Controls -->
+      <section id="stageControls" class="stage-controls">
+        <div class="viz-bars" id="vizBars"></div>
+        <div class="pack-title editable-title" id="packTitleDisplay" title="Click to rename Pack Banner">P A N C H A T H U R Y A &nbsp; P A C K</div>
+
+        <div class="controls-row">
+          <!-- KEY Selector Pill + Major/Minor Tabbed Dropdown (Screenshot 7) -->
+          <div class="key-wrap">
+            <button id="btnKeyPicker" class="capsule-btn">
+              <span class="capsule-tag"><span data-icon="keyTimer"></span><span>KEY</span></span>
+              <span id="keyDisplayText" class="capsule-val">A Minor</span>
+              <span class="chev-dn" data-icon="chevronDown"></span>
+            </button>
+            <div id="keyPopover" class="key-popover hidden">
+              <div class="key-tabs">
+                <button id="keyTabMajor" class="key-tab">Major</button>
+                <button id="keyTabMinor" class="key-tab active">Minor</button>
+              </div>
+              <div id="keyList" class="key-list"></div>
+            </div>
+          </div>
+
+          <!-- 4 Macro Knobs + Floating "+ FX" Button (Screenshot 4) -->
+          <div class="macros-wrap">
+            <button id="btnFxPanelOpen" class="fx-pill-btn" title="Open Macro FX Details"><span data-icon="slidersEdit"></span><span>FX</span></button>
+            <div class="macros-group">
+              <div class="macro-knob" data-param="lofi">
+                <svg viewBox="0 0 100 100" class="knob-svg">
+                  <circle class="knob-inner" cx="50" cy="50" r="35"></circle>
+                  <path class="knob-track" d=""></path>
+                  <path class="knob-arc" d=""></path>
+                </svg>
+                <div class="knob-icon" data-icon="macroLofi"></div>
+                <div class="knob-label">LOFI</div>
+                <div class="knob-val">8%</div>
+              </div>
+              <div class="macro-knob" data-param="transient">
+                <svg viewBox="0 0 100 100" class="knob-svg">
+                  <circle class="knob-inner" cx="50" cy="50" r="35"></circle>
+                  <path class="knob-track" d=""></path>
+                  <path class="knob-arc" d=""></path>
+                </svg>
+                <div class="knob-icon" data-icon="macroTransient"></div>
+                <div class="knob-label">TRANSIENT</div>
+                <div class="knob-val">35%</div>
+              </div>
+              <div class="macro-knob" data-param="width">
+                <svg viewBox="0 0 100 100" class="knob-svg">
+                  <circle class="knob-inner" cx="50" cy="50" r="35"></circle>
+                  <path class="knob-track" d=""></path>
+                  <path class="knob-arc" d=""></path>
+                </svg>
+                <div class="knob-icon" data-icon="macroWidth"></div>
+                <div class="knob-label">WIDTH</div>
+                <div class="knob-val">55%</div>
+              </div>
+              <div class="macro-knob" data-param="reverb">
+                <svg viewBox="0 0 100 100" class="knob-svg">
+                  <circle class="knob-inner" cx="50" cy="50" r="35"></circle>
+                  <path class="knob-track" d=""></path>
+                  <path class="knob-arc" d=""></path>
+                </svg>
+                <div class="knob-icon" data-icon="macroReverb"></div>
+                <div class="knob-label">REVERB</div>
+                <div class="knob-val">38%</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SPEED + TEMPO Sync Pills -->
+          <div class="speed-tempo-cluster">
+            <div class="tempo-capsule" title="Loop Tempo Sync (Host / Manual + Default)">
+              <button id="btnTempoMode" class="tempo-mode-pill">HOST</button>
+              <input id="stageTempoInput" type="number" min="40" max="240" value="120" class="tempo-num-input" />
+              <span class="tempo-unit">BPM</span>
+              <button id="btnTempoReset" class="tempo-rst-btn" title="Reset to Default / Host Sync">DEF</button>
+            </div>
+            <div class="speed-wrap">
+              <button id="btnSpeedPicker" class="capsule-btn">
+                <span class="capsule-tag">SPEED</span>
+                <span id="speedDisplayText" class="capsule-val">1x</span>
+                <span class="chev-dn" data-icon="chevronDown"></span>
+              </button>
+              <div id="speedPopover" class="speed-popover hidden">
+                <div class="speed-opt" data-speed="0">1/2x</div>
+                <div class="speed-opt active" data-speed="1">1x</div>
+                <div class="speed-opt" data-speed="2">2x</div>
+                <div class="speed-opt" data-speed="3">Host Sync</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4-Card Macro FX Panel Overlay (Packed with Visualizers, Mode Pills & Rotary Knobs!) -->
+      <section id="fxOverlay" class="sa-panel hidden">
+        <div class="sa-panel-head">
+          <div class="sa-panel-left"><span data-icon="fxRack"></span><span>FX RACK</span></div>
+          <div class="sa-panel-title">MASTER FX ENGINE</div>
+          <button id="btnCloseFx" class="close-red-btn" title="Close"><span data-icon="closeX"></span></button>
+        </div>
+        <div class="fx-cards-grid">
+          <div class="fx-card">
+            <div class="fx-card-head"><span>LOFI</span><span data-icon="macroLofi" class="fx-mini-ico"></span></div>
+            <canvas id="cvLofi" class="fx-mini-canvas" width="220" height="62"></canvas>
+            <div class="fx-knobs-2col">
+              <div class="rotary-knob" data-fx="lofiBit" data-label="Bit" data-default="0.08"></div>
+              <div class="rotary-knob" data-fx="lofiFreq" data-label="Freq" data-default="0.08"></div>
+              <div class="rotary-knob" data-fx="lofiFlutter" data-label="Flutter" data-default="0.12"></div>
+              <div class="rotary-knob" data-fx="lofiDrive" data-label="Tape Sat" data-default="0.15"></div>
+            </div>
+            <div class="fx-mode-pills" data-fxpreset="lofi">
+              <button class="fx-pill active" data-preset="vinyl">Vinyl</button>
+              <button class="fx-pill" data-preset="cassette">Cassette</button>
+              <button class="fx-pill" data-preset="temple">Temple</button>
+            </div>
+          </div>
+          <div class="fx-card">
+            <div class="fx-card-head"><span>TRANSIENT</span><span data-icon="macroTransient" class="fx-mini-ico"></span></div>
+            <canvas id="cvTrans" class="fx-mini-canvas" width="220" height="62"></canvas>
+            <div class="fx-knobs-2col">
+              <div class="rotary-knob" data-fx="transAttack" data-label="Attack" data-default="0.35"></div>
+              <div class="rotary-knob" data-fx="transSustain" data-label="Sustain" data-default="0.30"></div>
+              <div class="rotary-knob" data-fx="transGain" data-label="Gain" data-default="0.50"></div>
+              <div class="rotary-knob" data-fx="transClip" data-label="Soft Clip" data-default="0.20"></div>
+            </div>
+            <div class="fx-mode-pills" data-fxpreset="trans">
+              <button class="fx-pill active" data-preset="bera">Bera Punch</button>
+              <button class="fx-pill" data-preset="snap">Snap</button>
+              <button class="fx-pill" data-preset="soft">Soft</button>
+            </div>
+          </div>
+          <div class="fx-card">
+            <div class="fx-card-head"><span>WIDTH</span><span data-icon="macroWidth" class="fx-mini-ico"></span></div>
+            <canvas id="cvWidth" class="fx-mini-canvas" width="220" height="62"></canvas>
+            <div class="fx-knobs-2col">
+              <div class="rotary-knob" data-fx="width" data-label="Width" data-default="0.55"></div>
+              <div class="rotary-knob" data-fx="monoBass" data-label="Mono Bass" data-default="0.35"></div>
+              <div class="rotary-knob" data-fx="haasMs" data-label="Haas" data-default="0.30"></div>
+            </div>
+            <div class="fx-mode-pills" data-fxpreset="width">
+              <button class="fx-pill" data-preset="mono">Mono</button>
+              <button class="fx-pill active" data-preset="stereo">Stereo</button>
+              <button class="fx-pill" data-preset="aura">3D Aura</button>
+            </div>
+          </div>
+          <div class="fx-card wide">
+            <div class="fx-card-head"><span>REVERB</span><span data-icon="macroReverb" class="fx-mini-ico"></span></div>
+            <canvas id="cvReverb" class="fx-mini-canvas" width="360" height="62"></canvas>
+            <div class="fx-knobs-3col">
+              <div class="rotary-knob" data-fx="revMix" data-label="Mix" data-default="0.38"></div>
+              <div class="rotary-knob" data-fx="revEarly" data-label="EarlyMix" data-default="0.35"></div>
+              <div class="rotary-knob" data-fx="revSize" data-label="Size" data-default="0.65"></div>
+              <div class="rotary-knob" data-fx="revLpf" data-label="LPF" data-default="0.72"></div>
+              <div class="rotary-knob" data-fx="revPreDelay" data-label="PreDelay" data-default="0.15"></div>
+              <div class="rotary-knob" data-fx="revHpf" data-label="HPF" data-default="0.12"></div>
+            </div>
+            <div class="fx-mode-pills" data-fxpreset="reverb">
+              <button class="fx-pill active" data-preset="hall">Temple Hall</button>
+              <button class="fx-pill" data-preset="shrine">Shrine</button>
+              <button class="fx-pill" data-preset="room">Studio</button>
+              <button class="fx-pill" data-preset="shimmer">Ambient</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EDIT SAMPLE Panel Overlay (Exact Screenshot 5 Layout with Rotary Knobs!) -->
+      <section id="editOverlay" class="sa-panel edit-sample-panel hidden">
+        <div class="edit-top-strip">
+          <div class="edit-nav-left">
+            <button id="btnPrevSlotEdit" class="icon-mini-btn" title="Previous Pad"><span data-icon="chevronLeft"></span></button>
+            <button id="btnNextSlotEdit" class="icon-mini-btn" title="Next Pad"><span data-icon="chevronRight"></span></button>
+            <span class="edit-head-title">EDIT SAMPLE</span>
+            <span id="editNoteBadge" class="gold-note-badge">C2</span>
+            <button id="btnLoadSlotWav" class="tiny-btn gold">Load WAV...</button>
+            <button id="btnClearSlotWav" class="tiny-btn danger-mini author-only" title="Delete assigned WAV from this key">Clear Key</button>
+            <button id="btnAuditionSlot" class="tiny-btn icon-only-sm" title="Preview Sample"><span data-icon="play"></span></button>
+            <button id="btnStopAll" class="tiny-btn icon-only-sm" title="Stop Audio"><span data-icon="stop"></span></button>
+          </div>
+          <div class="edit-nav-mid">
+            <span class="dim-lbl">NAME</span>
+            <input id="editSlotName" type="text" class="dark-input compact-name" />
+            <span class="dim-lbl">INST</span>
+            <input id="editSlotInst" type="text" list="instSuggestions" class="dark-input compact-name" placeholder="Instrument" />
+            <select id="editSlotVar" class="dark-select mini"><option value="Loops">Loops</option><option value="Fills">Fills</option><option value="Oneshot">Oneshot</option></select>
+            <span class="dim-lbl">Snap</span>
+            <select id="editGridSelect" class="dark-select mini"><option value="4">Grid 1/4</option><option value="8">Grid 1/8</option><option value="0">Off</option></select>
+            <span class="dim-lbl">Fade</span>
+            <span id="editFadeReadout" class="val-pill mini-pill">4ms</span>
+            <span class="dim-lbl">Root</span>
+            <select id="editSlotRootKey" class="dark-select mini">
+              <option value="60">C</option><option value="61">C#</option><option value="62">D</option><option value="63">D#</option>
+              <option value="64">E</option><option value="65">F</option><option value="66">F#</option><option value="67">G</option>
+              <option value="68">G#</option><option value="69">A</option><option value="70">A#</option><option value="71">B</option>
+            </select>
+            <label class="tiny-check"><input type="checkbox" id="chkPitched" checked /> Auto-Tune KEY</label>
+          </div>
+          <button id="btnCloseEdit" class="close-red-btn" title="Close"><span data-icon="closeX"></span></button>
+        </div>
+
+        <div class="edit-mid-grid">
+          <div class="edit-left-opts">
+            <div class="opt-row"><span>Play</span><select id="editPlayMode" class="dark-select"><option value="hold">Hold</option><option value="oneshot">One-Shot</option></select></div>
+            <div class="opt-row"><span>Path</span><select id="editPathMode" class="dark-select"><option value="fwd">Forward</option><option value="rev">Reverse</option></select></div>
+            <div class="opt-row"><span>Speed</span><select id="editSlotSpeed" class="dark-select"><option value="1">Normal</option><option value="0.5">Half</option><option value="2">Double</option></select></div>
+            <div class="opt-row">
+              <span>Choke</span>
+              <div class="choke-loop-pair">
+                <select id="editChokeGroup" class="dark-select mini"><option value="0">-</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+                <label class="loop-pill"><input type="checkbox" id="chkLoop" /><span>Loop</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="waveform-wrap sa-wave">
+            <canvas id="waveformCanvas" width="600" height="148"></canvas>
+          </div>
+
+          <div class="edit-right-knobs">
+            <div class="rotary-knob small" data-slotprop="tuneSemitones" data-min="-24" data-max="24" data-label="Pitch" data-default="0"></div>
+            <div class="rotary-knob small" data-slotprop="resonance" data-min="0.5" data-max="8" data-label="Reso" data-default="0.7"></div>
+            <div class="rotary-knob small" data-slotprop="gainDb" data-min="-24" data-max="12" data-label="Vol" data-default="0"></div>
+            <div class="rotary-knob small" data-slotprop="pan" data-min="-1" data-max="1" data-label="Pan" data-default="0"></div>
+            <div class="rotary-knob small" data-slotprop="attackMs" data-min="1" data-max="500" data-label="Attack" data-default="2"></div>
+            <div class="rotary-knob small" data-slotprop="releaseMs" data-min="10" data-max="2500" data-label="Release" data-default="140"></div>
+            <div class="rotary-knob small" data-slotprop="loCutHz" data-min="20" data-max="2000" data-label="Lo Cut" data-default="20"></div>
+            <div class="rotary-knob small" data-slotprop="cutoffHz" data-min="150" data-max="20000" data-label="Hi Cut" data-default="20000"></div>
+          </div>
+        </div>
+
+        <div class="edit-bus-row">
+          <div class="bus-sends-col">
+            <div class="bus-head">FX SENDS</div>
+            <div class="bus-send-item"><label class="bus-chk"><input type="checkbox" id="chkBus1" checked /> Bus 1</label><div class="rotary-knob micro" data-bus="revSize" data-label="" data-default="0.65"></div></div>
+            <div class="bus-send-item"><label class="bus-chk"><input type="checkbox" id="chkBus2" checked /> Bus 2</label><div class="rotary-knob micro" data-bus="delayMix" data-label="" data-default="0.14"></div></div>
+            <div class="bus-send-item"><label class="bus-chk"><input type="checkbox" id="chkBus3" checked /> Bus 3</label><div class="rotary-knob micro" data-bus="compThresh" data-label="" data-default="0.30"></div></div>
+            <div class="bus-send-item"><label class="bus-chk"><input type="checkbox" id="chkBus4" checked /> Bus 4</label><div class="rotary-knob micro" data-bus="resDrive" data-label="" data-default="0.15"></div></div>
+          </div>
+          <div class="bus-card">
+            <div class="bus-card-head"><span>REVERB</span><span class="bus-tag">Bus 1</span></div>
+            <div class="bus-pills">
+              <button class="gold-mini-pill active" data-buspreset="hall">Hall</button>
+              <button class="gold-mini-pill" data-buspreset="temple">Temple</button>
+              <button class="gold-mini-pill" data-buspreset="plate">Plate</button>
+            </div>
+            <div class="bus-knobs">
+              <div class="rotary-knob small" data-bus="revSize" data-label="Size" data-default="0.65"></div>
+              <div class="rotary-knob small" data-bus="revDensity" data-label="Density" data-default="0.60"></div>
+              <div class="rotary-knob small" data-bus="revPreDelay" data-label="PreDelay" data-default="0.15"></div>
+              <div class="rotary-knob small" data-bus="revDamp" data-label="Damp" data-default="0.55"></div>
+            </div>
+          </div>
+          <div class="bus-card">
+            <div class="bus-card-head"><span>DELAY</span><span class="bus-tag">Bus 2</span></div>
+            <div class="bus-pills">
+              <button id="btnDelaySync" class="gold-mini-pill active">Sync</button>
+              <button id="btnDelayPingPong" class="gold-mini-pill active">Ping Pong</button>
+              <select id="fxDelayDiv" class="dark-select mini"><option value="0">1/4</option><option value="1" selected>1/8</option><option value="2">1/8d</option><option value="3">1/16</option></select>
+            </div>
+            <div class="bus-knobs">
+              <div class="rotary-knob small" data-bus="delayMix" data-label="Mix" data-default="0.14"></div>
+              <div class="rotary-knob small" data-bus="delayFb" data-label="Fdbk" data-default="0.32"></div>
+              <div class="rotary-knob small" data-bus="delayHiCut" data-label="Tone" data-default="0.75"></div>
+            </div>
+          </div>
+          <div class="bus-card">
+            <div class="bus-card-head"><span>COMPRESSOR</span><span class="bus-tag">Bus 3</span></div>
+            <div class="gr-meter-wrap"><span class="gr-lbl">GR</span><div class="gr-track"><div id="grBar" class="gr-fill"></div></div></div>
+            <div class="bus-knobs">
+              <div class="rotary-knob small" data-bus="compThresh" data-label="Thresh" data-default="0.30"></div>
+              <div class="rotary-knob small" data-bus="compRatio" data-label="Ratio" data-default="0.40"></div>
+              <div class="rotary-knob small" data-bus="compAtt" data-label="Att" data-default="0.20"></div>
+              <div class="rotary-knob small" data-bus="compRel" data-label="Rel" data-default="0.40"></div>
+            </div>
+          </div>
+          <div class="bus-card">
+            <div class="bus-card-head"><span>RESONATOR</span><span class="bus-tag">Bus 4</span></div>
+            <div class="bus-pills">
+              <button id="btnQuickSeqPlay" class="gold-mini-pill"><span data-icon="play"></span><span>Play Thala</span></button>
+              <button id="btnOpenSeqFromEdit" class="gold-mini-pill active">Edit Seq</button>
+            </div>
+            <div class="bus-knobs">
+              <div class="rotary-knob small" data-bus="resFreq" data-label="Freq" data-default="0.45"></div>
+              <div class="rotary-knob small" data-bus="resDrive" data-label="Drive" data-default="0.15"></div>
+              <div class="rotary-knob small" data-bus="resQ" data-label="Res" data-default="0.35"></div>
+              <div class="rotary-knob small" data-bus="eqAir" data-label="Air" data-default="0.50"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS Overlay (Structured, Animated Studio Cards) -->
+      <section id="settingsOverlay" class="sa-panel settings-panel hidden">
+        <div class="sa-panel-head">
+          <div class="sa-panel-left"><span data-icon="settingsGear"></span><span>STUDIO &amp; ENGINE</span></div>
+          <div class="sa-panel-title">SETTINGS</div>
+          <button id="btnCloseSettings" class="close-red-btn" title="Close"><span data-icon="closeX"></span></button>
+        </div>
+        <div class="settings-cols">
+          <div class="settings-card">
+            <div class="set-sec-title">GENERAL &amp; TEMPO ENGINE</div>
+            <div class="set-row">
+              <span>MASTER TEMPO (LOOP SYNC)</span>
+              <div class="inline-pair">
+                <button id="btnBpmMinus" class="icon-mini-btn">-</button>
+                <input id="seqBpmInput" type="number" min="40" max="240" value="120" class="dark-input small" />
+                <button id="btnBpmPlus" class="icon-mini-btn">+</button>
+                <button id="btnTapTempo" class="gold-mini-pill">Tap</button>
+                <button id="btnResetTempoSettings" class="tiny-btn">Def</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>AUTO HOST TEMPO SYNC (LOOPS)</span>
+              <label class="sa-switch"><input type="checkbox" id="chkAutoTempoSync" checked /><i></i></label>
+            </div>
+            <div class="set-row">
+              <span>UI SCALE</span>
+              <div class="resize-pills">
+                <label class="seg-pill"><input type="radio" name="uiScale" value="75" /><span>75%</span></label>
+                <label class="seg-pill"><input type="radio" name="uiScale" value="100" checked /><span>100%</span></label>
+                <label class="seg-pill"><input type="radio" name="uiScale" value="125" /><span>125%</span></label>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>STUTTER FX FADE</span>
+              <div class="inline-pair">
+                <button class="gold-mini-pill" data-fade="15">15 ms</button>
+                <button class="gold-mini-pill active" data-fade="30">30 ms</button>
+                <button class="gold-mini-pill" data-fade="60">60 ms</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>SCREEN READER / ACCESSIBILITY</span>
+              <label class="sa-switch"><input type="checkbox" id="chkScreenReader" /><i></i></label>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <div class="set-sec-title">MIDI, LIBRARY &amp; FALCON ACCESS</div>
+            <div class="set-row">
+              <span>VELOCITY RANGE &amp; CURVE</span>
+              <div class="inline-pair">
+                <span class="val-pill">00 – 127</span>
+                <select id="selVelCurve" class="dark-select mini"><option>Soft</option><option selected>Med</option><option>Hard</option><option>Linear</option></select>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>PITCH BEND RANGE</span>
+              <select id="selPbRange" class="dark-select mini"><option>±2 st</option><option selected>±7 st</option><option>±12 st</option></select>
+            </div>
+            <div class="set-row">
+              <span>MIDI OCTAVE OFFSET</span>
+              <select id="selOctaveShift" class="dark-select mini">
+                <option value="-2">-2 Octaves</option>
+                <option value="-1">-1 Octave</option>
+                <option value="0" selected>0 (Default)</option>
+                <option value="1">+1 Octave</option>
+                <option value="2">+2 Octaves</option>
+              </select>
+            </div>
+            <div class="set-row" id="rowLibraryLocation">
+              <span>LIBRARY LOCATION</span>
+              <div class="inline-pair">
+                <input id="libPathDisplay" type="text" class="dark-input compact-path" readonly value="Panchathurya 3 / Demo WAVs" />
+                <button id="btnRelocateLib" class="gold-solid-btn author-only">RELOCATE</button>
+              </div>
+            </div>
+            <div class="set-row author-only" id="rowStageArtwork">
+              <span>STAGE ARTWORK &amp; PROJECT</span>
+              <div class="inline-pair">
+                <button id="btnChangeBg" class="pill-btn">Change BG</button>
+                <button id="btnSaveProject" class="pill-btn">Save</button>
+                <button id="btnLoadProject" class="pill-btn">Load</button>
+                <button id="btnLaunchStandalone" class="pill-btn gold-cta studio-only">Test JUCE App</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span>FALCON ACCESS ENGINE</span>
+              <span class="val-pill teal-pill" id="falconEnvBadge">Ready • VST3 + AAX + Standalone</span>
+            </div>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <div class="author-pill" id="envStatusBadge">Panchathurya 3 Audio Studio</div>
+          <div class="manual-links">VST3 / Windows AAX / macOS AU Ready &nbsp;|&nbsp; <button id="btnOpenSeqFromSettings" class="tiny-btn gold">Open Thala Sequencer</button></div>
+        </div>
+      </section>
+
+      <!-- Dynamic Multi-Lane Animated Sri Lankan Thala Sequencer Overlay -->
+      <section id="seqOverlay" class="sa-panel hidden">
+        <div class="sa-panel-head">
+          <div class="sa-panel-left"><span data-icon="seqGrid"></span><span>THALA SEQUENCER</span></div>
+          <div id="seqEngineTitle" class="sa-panel-title seq-engine-title" title="Click to rename (Maker Studio)">SRI LANKAN THALA ENGINE</div>
+          <button id="btnCloseSeq" class="close-red-btn" title="Close"><span data-icon="closeX"></span></button>
+        </div>
+        <div class="seq-toolbar-stack">
+          <div class="edit-header seq-toolbar">
+            <button id="btnSeqPlay" class="pill-btn gold-cta"><span data-icon="play"></span><span>Play Thala</span></button>
+            <div class="tempo-capsule seq-tempo-box" title="Switch Host Sync or Manual Tempo">
+              <button id="btnSeqTempoMode" class="tempo-mode-pill">HOST</button>
+              <button id="btnSeqBpmMinus" class="icon-mini-btn seq-bpm-step">-</button>
+              <input id="seqTempoInput" type="number" min="40" max="240" value="120" class="tempo-num-input" />
+              <button id="btnSeqBpmPlus" class="icon-mini-btn seq-bpm-step">+</button>
+              <span class="tempo-unit">BPM</span>
+            </div>
+            <label class="seq-inline-lbl"><span>Time Sig</span>
+              <select id="seqTimeSigSelect" class="dark-select mini">
+                <option value="4/4" selected>4/4 (16)</option>
+                <option value="3/4">3/4 (12)</option>
+                <option value="2/4">2/4 (8)</option>
+                <option value="5/4">5/4 (20)</option>
+                <option value="6/4">6/4 (24)</option>
+                <option value="7/4">7/4 (28)</option>
+                <option value="3/8">3/8 (6)</option>
+                <option value="5/8">5/8 (10)</option>
+                <option value="6/8">6/8 (12)</option>
+                <option value="7/8">7/8 (14)</option>
+                <option value="9/8">9/8 (18)</option>
+                <option value="10/8">10/8 (20)</option>
+                <option value="11/8">11/8 (22)</option>
+                <option value="12/8">12/8 (24)</option>
+                <option value="13/8">13/8 (26)</option>
+                <option value="14/8">14/8 (28)</option>
+                <option value="15/8">15/8 (30)</option>
+                <option value="16/8">16/8 (32)</option>
+                <option value="2/2">2/2 (8)</option>
+                <option value="4/2">4/2 (16)</option>
+                <option value="6/16">6/16 (6)</option>
+                <option value="12/16">12/16 (12)</option>
+              </select>
+            </label>
+            <select id="seqRateSelect" class="dark-select mini">
+              <option value="0">1/8 Steps</option>
+              <option value="1" selected>1/16 Steps</option>
+              <option value="2">1/16 Triplet</option>
+            </select>
+            <label class="seq-swing-wrap"><span>Swing</span><input id="seqSwingRange" type="range" min="0" max="45" value="8" /><b id="seqSwingVal">8%</b></label>
+            <button id="btnSeqAddLane" class="tiny-btn gold" title="Add another drum/instrument row">+ Add Row</button>
+          </div>
+          <div class="edit-header seq-toolbar seq-toolbar-sub">
+            <div class="seq-save-group">
+              <span class="seq-sub-badge">Falcon Eye Music</span>
+              <input id="seqPatternName" type="text" class="dark-input seq-name-input" placeholder="Thala Name (e.g. Magul Bera 7/8)" />
+              <button id="btnSeqSavePattern" class="tiny-btn gold">Save Thala</button>
+              <select id="seqSavedSelect" class="dark-select mini"><option value="">Saved Thala (0)</option></select>
+              <button id="btnSeqDelPattern" class="tiny-btn danger-mini" title="Delete selected saved Thala">Delete</button>
+            </div>
+            <div class="seq-tools-right">
+              <button id="btnLaunchpadSync" class="pill-btn launchpad-pill" title="Connect MIDI Launchpad (Web MIDI + Pad LEDs)">
+                <span class="lp-dot"></span><span id="launchpadStatus">Launchpad MIDI</span>
+              </button>
+              <button id="btnSeqEuclid" class="pill-btn"><span data-icon="euclid"></span><span>Euclid</span></button>
+              <button id="btnSeqRandom" class="pill-btn"><span data-icon="dice"></span><span>Vary</span></button>
+              <button id="btnSeqClear" class="pill-btn"><span data-icon="trashClear"></span><span>Clear</span></button>
+            </div>
+          </div>
+        </div>
+        <div id="seqRuler" class="seq-ruler"></div>
+        <div id="seqGrid" class="seq-grid"></div>
+      </section>
+    </main>
+
+    <!-- Bottom 3-Octave Hexagonal Key Performance Matrix (Matches Sonic Atlas Clean Footer) -->
+    <footer class="hex-footer">
+      <div class="hex-groups" id="hexGroups"></div>
+      <div class="footer-hint">
+        <span id="slotStatusText">C2 Phrases • C3 Panchathurya Percussion • C4 One-Shots — Drop .WAV onto any hexagon</span>
+        <span>Keys: [Z-M] C2 • [A-K] C3 • [Q-I] C4 • [Space] Stop</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Export Plugin Modal -->
+  <div id="exportModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>EXPORT PANCHATHURYA VST INSTRUMENT</h3>
+        <button id="btnCloseExport" class="close-red-btn" title="Close"><span data-icon="closeX"></span></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <label>Plugin Name (DAW Display)
+            <input id="expPluginTitle" type="text" class="dark-input" value="Panchathurya 3" />
+          </label>
+          <label>Pack Title (Stage Banner)
+            <input id="expPackTitle" type="text" class="dark-input" value="PANCHATHURYA PACK" />
+          </label>
+          <label>Company / Author
+            <input id="expAuthor" type="text" class="dark-input" value="Panchathurya Audio" />
+          </label>
+          <label>Version &amp; 4-Char ID
+            <div class="inline-pair">
+              <input id="expVersion" type="text" class="dark-input" value="3.0.0" />
+              <input id="expCode" type="text" maxlength="4" class="dark-input small" value="Pn3v" />
+            </div>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Output Folder
+            <div class="inline-pair">
+              <input id="expOutputDir" type="text" class="dark-input" />
+              <button id="btnPickOutDir" class="pill-btn">Browse...</button>
+            </div>
+          </label>
+        </div>
+        <div class="export-modes">
+          <label class="mode-option">
+            <input type="radio" name="exportMode" value="fast-vst3" checked />
+            <div>
+              <strong>Instant Export: Standalone + VST3 + Windows Pro Tools AAX + Setup.exe</strong>
+              <small>Packages self-contained Windows <code>.vst3</code>, Standalone <code>.exe</code>, Windows AAX (<code>.aaxplugin</code>), Inno Setup installer &amp; macOS AU/VST3 GitHub Actions Kit.</small>
+            </div>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="exportMode" value="compile-custom" />
+            <div>
+              <strong>Compile Dedicated Native Binary (CMake + VS2022 + AAX SDK + Inno Setup)</strong>
+              <small>Recompiles C++ engine with unique Plugin ID, custom Falcon Access Product ID, embedded artwork, Windows AAX &amp; Installer <code>Setup.exe</code>.</small>
+            </div>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="exportMode" value="cross-platform-kit" />
+            <div>
+              <strong>Cross-Platform Source &amp; GitHub Actions macOS AU / VST3 .pkg Kit Only</strong>
+              <small>Generates full C++ source, WAV pack, and ready-to-push <code>.github/workflows/build-all-formats.yml</code> for Universal macOS <code>.component</code> + <code>.vst3</code> <code>.pkg</code>.</small>
+            </div>
+          </label>
+        </div>
+
+        <div class="export-targets-row">
+          <span class="exp-sec-lbl">TARGETS &amp; INSTALLER:</span>
+          <label class="tiny-check"><input type="checkbox" id="chkExpVst3" checked /> Windows VST3</label>
+          <label class="tiny-check"><input type="checkbox" id="chkExpStandalone" checked /> Standalone (.exe)</label>
+          <label class="tiny-check"><input type="checkbox" id="chkExpWinAax" checked /> Pro Tools AAX (Win)</label>
+          <label class="tiny-check"><input type="checkbox" id="chkExpInstaller" checked /> Windows Setup.exe</label>
+          <label class="tiny-check"><input type="checkbox" id="chkExpMacPkg" checked /> macOS AU + VST3 (.pkg Kit)</label>
+          <label class="tiny-check"><input type="checkbox" id="chkAutoMacCloud" checked /> Auto-Build &amp; Download macOS .pkg (GitHub)</label>
+        </div>
+
+        <div class="falcon-license-box">
+          <div class="falcon-box-head">
+            <span data-icon="shieldKey"></span>
+            <span>FALCON ACCESS LICENSING (WINDOWS &amp; macOS ACTIVATION)</span>
+          </div>
+          <div class="falcon-box-opts">
+            <label class="tiny-check">
+              <input type="radio" name="falconMode" value="require" checked />
+              <span><b>Require Falcon Access Activation (Customer Release)</b> — Enforces activation on Windows &amp; macOS</span>
+            </label>
+            <label class="tiny-check">
+              <input type="radio" name="falconMode" value="bypass" />
+              <span><b>Without Falcon Access (Local Dev Testing Only)</b> — Unlocked for your own testing</span>
+            </label>
+          </div>
+          <div class="falcon-id-row">
+            <span>Falcon Access Product ID / Key:</span>
+            <input id="expFalconProductId" type="text" class="dark-input compact-id" value="panchathurya3" placeholder="e.g. panchathurya3" />
+          </div>
+        </div>
+
+        <label class="install-check">
+          <input type="checkbox" id="chkCustomerLock" checked />
+          <strong>Strict Customer Lock</strong> (Prevents editing/swapping WAVs, Samples &amp; Stage Background after export)
+        </label>
+        <label class="install-check">
+          <input type="checkbox" id="chkInstallCommon" />
+          Also auto-install <code>.vst3</code> to <code>C:\Program Files\Common Files\VST3</code>
+        </label>
+        <pre id="exportLog" class="export-log hidden"></pre>
+      </div>
+      <div class="modal-foot">
+        <button id="btnOpenExportDir" class="pill-btn hidden">Open Output Folder</button>
+        <button id="btnRunExport" class="pill-btn gold-cta">Export Plugin Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Falcon Access Activation Gate Modal (Native Export License Verification) -->
+  <div id="falconGateModal" class="modal-backdrop hidden">
+    <div class="modal-card falcon-gate-card">
+      <div class="modal-head">
+        <h3>FALCON ACCESS LICENSE ACTIVATION</h3>
+      </div>
+      <div class="modal-body">
+        <p class="falcon-sub">Activate your genuine copy of <strong id="falconProductTitle">Panchathurya 3</strong> with Falcon Access.</p>
+        <div class="form-row">
+          <label>Falcon Access Email
+            <input id="falconEmailInput" type="email" class="dark-input" placeholder="you@example.com" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Product Serial / License Key
+            <input id="falconKeyInput" type="text" class="dark-input" placeholder="XXXX-XXXX-XXXX-XXXX" />
+          </label>
+        </div>
+        <div id="falconStatusMsg" class="falcon-status-msg"></div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnFalconActivate" class="pill-btn gold-cta">Activate Online</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- About & 2020 Award Heritage Modal -->
+  <div id="aboutModal" class="modal-backdrop hidden">
+    <div class="modal-card about-card">
+      <div class="modal-head">
+        <h3>ABOUT &amp; CREDITS</h3>
+        <button id="btnCloseAbout" class="close-red-btn"><span data-icon="closeX"></span></button>
+      </div>
+      <div class="modal-body about-body">
+        <div class="about-masthead">
+          <div class="about-brand" id="aboutPluginName">PANCHATHURYA v3</div>
+          <div class="about-sub" id="aboutSubMeta">Version 3.0.0 • Panchathurya Audio</div>
+          <p class="about-note" id="aboutNoteDisplay">Authentic Sri Lankan Percussion &amp; Folk VST Instrument crafted for producers worldwide.</p>
+        </div>
+
+        <div id="aboutAwardSection" class="award-plaque">
+          <div class="award-frame">
+            <img id="aboutAwardImg" class="award-img hidden" alt="2020 Panchathurya VST Award" />
+            <div id="aboutAwardPlaceholder" class="award-placeholder">
+              <span class="award-year">2020</span>
+              <span class="award-tag">AWARD</span>
+            </div>
+          </div>
+          <div class="award-copy">
+            <div class="award-kicker">2020 RECOGNITION &amp; AWARD</div>
+            <div class="award-title" id="aboutAwardTitleDisplay">Best Cultural Audio Innovation — 2020</div>
+            <p class="award-desc" id="aboutAwardDescDisplay">Honored at the 2020 Music Technology &amp; Heritage Showcase for authentic Sri Lankan percussion sampling.</p>
+          </div>
+        </div>
+
+        <div class="about-sec-hdr">PRODUCTION &amp; DEVELOPMENT CREDITS</div>
+        <div id="aboutCreditsList" class="credits-grid animated-scroll"></div>
+
+        <div id="aboutMakerEditor" class="about-editor author-only">
+          <div class="about-sec-hdr">STUDIO MAKER SETTINGS (SAVED INTO EXPORTED PLUGIN)</div>
+          <div class="award-edit-row">
+            <button id="btnPickAwardImg" class="tiny-btn gold">Upload 2020 Award Image...</button>
+            <button id="btnClearAwardImg" class="tiny-btn">Remove Image</button>
+            <span id="awardImgStatus" class="award-img-status">No image selected</span>
+          </div>
+          <div class="author-row">
+            <input id="awardTitleInput" type="text" class="dark-input compact" placeholder="2020 Award Title (e.g. Best Cultural Audio Innovation — 2020)" />
+          </div>
+          <label class="about-field-lbl">2020 Award Description
+            <textarea id="awardDescInput" rows="2" class="dark-input compact about-textarea" placeholder="Short story or citation about the 2020 Panchathurya VST award..."></textarea>
+          </label>
+          <label class="about-field-lbl">About / Liner Notes
+            <input id="aboutNoteInput" type="text" class="dark-input compact" placeholder="Short description shown in About..." />
+          </label>
+          <div class="author-row">
+            <input id="credNameInput" type="text" class="dark-input compact" placeholder="Contributor Name (e.g. Nimal Perera)" />
+            <input id="credRoleInput" type="text" class="dark-input compact" placeholder="Role / Title (e.g. Lead Sound Designer)" />
+            <button id="btnAddCredit" class="tiny-btn gold">+ Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="studioToast" class="studio-toast hidden"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
