@@ -1956,12 +1956,15 @@ function bindEvents() {
   document.getElementById('btnOpenSeqFromSettings').addEventListener('click', () => setViewMode('seq'));
   document.getElementById('btnSeqTop')?.addEventListener('click', () => setViewMode(state.viewMode === 'seq' ? 'stage' : 'seq'));
   document.getElementById('btnCloseSeq').addEventListener('click', () => setViewMode('stage'));
-  document.getElementById('btnFalconActivate')?.addEventListener('click', () => {
-    const email = document.getElementById('falconEmailInput')?.value.trim() || '';
-    const key = document.getElementById('falconKeyInput')?.value.trim() || '';
+  document.getElementById('btnOpenFalconAccess')?.addEventListener('click', () => {
     const msgEl = document.getElementById('falconStatusMsg');
-    if (msgEl) msgEl.textContent = 'Contacting Falcon Access licensing server...';
-    sendNative('activateFalcon', { email, key });
+    if (msgEl) msgEl.textContent = 'Launching Falcon Access app...';
+    sendNative('openFalconAccess', {});
+  });
+  document.getElementById('btnCheckFalconActivation')?.addEventListener('click', () => {
+    const msgEl = document.getElementById('falconStatusMsg');
+    if (msgEl) msgEl.textContent = 'Checking Falcon Access activation...';
+    sendNative('checkFalconActivation', {});
   });
 
   // Left My Library Drawer
@@ -2780,6 +2783,8 @@ async function init() {
         gate.classList.toggle('hidden', !state.falconLocked);
         const ptEl = document.getElementById('falconProductTitle');
         if (ptEl) ptEl.textContent = state.pluginTitle;
+        const pidEl = document.getElementById('falconProductIdBadge');
+        if (pidEl) pidEl.textContent = state.falconProductId || 'panchathurya3';
         const msgEl = document.getElementById('falconStatusMsg');
         if (msgEl && st.falconMessage) msgEl.textContent = st.falconMessage;
       }

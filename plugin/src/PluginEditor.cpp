@@ -494,17 +494,24 @@ void PanchathuryaAudioProcessorEditor::handleWebCommand(const juce::var& v)
         setSize(juce::roundToInt(1280.0f * sc), juce::roundToInt(820.0f * sc));
         return;
     }
-    if (cmd == "activateFalcon")
+    if (cmd == "openFalconAccess")
     {
-        juce::String msg;
-        if (audioProcessor.getLicenseManager().activateKey(v["email"].toString(), v["key"].toString(), msg))
+        if (panchathurya::LicenseManager::launchFalconAccess())
+            pushFullState("Falcon Access opened. Sign in and activate this product — plugin unlocks automatically.");
+        else
+            pushFullState("Please open the Falcon Access app manually, sign in, and activate this product.");
+        return;
+    }
+    if (cmd == "checkFalconActivation")
+    {
+        if (!audioProcessor.isLicenseRequired() || audioProcessor.isPluginActivated())
         {
             lastActivatedState = true;
-            pushFullState("Activated!");
+            pushFullState("Activated via Falcon Access!");
         }
         else
         {
-            pushFullState(msg);
+            pushFullState("Not yet activated. Activate Product ID '" + audioProcessor.getLicenseManager().getProductId() + "' in Falcon Access.");
         }
         return;
     }

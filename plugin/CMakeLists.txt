@@ -44,7 +44,10 @@ set(PANCHATHURYA_FORMATS VST3 Standalone)
 if(APPLE)
     list(APPEND PANCHATHURYA_FORMATS AU)
 endif()
-if(AAX_SDK_PATH AND EXISTS "${AAX_SDK_PATH}")
+if(TARGET juce_aax_sdk)
+    list(APPEND PANCHATHURYA_FORMATS AAX)
+    message(STATUS "Avid AAX SDK already configured via JUCE_GLOBAL_AAX_SDK_PATH - enabling AAX format")
+elseif(AAX_SDK_PATH AND EXISTS "${AAX_SDK_PATH}")
     juce_set_aax_sdk_path("${AAX_SDK_PATH}")
     list(APPEND PANCHATHURYA_FORMATS AAX)
     message(STATUS "Avid AAX SDK found at ${AAX_SDK_PATH} - enabling AAX format")
@@ -53,6 +56,10 @@ endif()
 set(PANCHA_ICON_PNG "${CMAKE_CURRENT_SOURCE_DIR}/../assets/panchathurya_icon.png")
 if(NOT EXISTS "${PANCHA_ICON_PNG}")
     set(PANCHA_ICON_PNG "${CMAKE_CURRENT_SOURCE_DIR}/panchathurya_icon.png")
+endif()
+set(PANCHA_ICON_ARGS "")
+if(EXISTS "${PANCHA_ICON_PNG}")
+    set(PANCHA_ICON_ARGS ICON_BIG "${PANCHA_ICON_PNG}" ICON_SMALL "${PANCHA_ICON_PNG}")
 endif()
 
 juce_add_plugin(${PLUGIN_TARGET_NAME}
@@ -70,8 +77,7 @@ juce_add_plugin(${PLUGIN_TARGET_NAME}
     BUNDLE_ID "com.panchathurya.${PLUGIN_TARGET_NAME}"
     FORMATS ${PANCHATHURYA_FORMATS}
     PRODUCT_NAME "${PLUGIN_NAME}"
-    ICON_BIG "${PANCHA_ICON_PNG}"
-    ICON_SMALL "${PANCHA_ICON_PNG}"
+    ${PANCHA_ICON_ARGS}
     VST3_CATEGORIES "Instrument|Sampler|Ethnic"
     AU_MAIN_TYPE "kAudioUnitType_MusicDevice"
     AU_SANDBOX_SAFE TRUE

@@ -724,24 +724,22 @@
   <div id="falconGateModal" class="modal-backdrop hidden">
     <div class="modal-card falcon-gate-card">
       <div class="modal-head">
-        <h3>FALCON ACCESS LICENSE ACTIVATION</h3>
+        <h3>ACTIVATE VIA FALCON ACCESS</h3>
       </div>
       <div class="modal-body">
-        <p class="falcon-sub">Activate your genuine copy of <strong id="falconProductTitle">Panchathurya 3</strong> with Falcon Access.</p>
+        <p class="falcon-sub">Open <strong>Falcon Access</strong>, sign in to your account, and activate <strong id="falconProductTitle">Panchathurya 3</strong>.</p>
         <div class="form-row">
-          <label>Falcon Access Email
-            <input id="falconEmailInput" type="email" class="dark-input" placeholder="you@example.com" />
-          </label>
+          <div style="padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(228,180,72,0.28);font-size:13px;color:#dfe5f0;display:flex;justify-content:space-between;align-items:center;">
+            <span>Product ID</span>
+            <strong id="falconProductIdBadge" style="color:#ffd878;font-family:monospace;">panchathurya3</strong>
+          </div>
         </div>
-        <div class="form-row">
-          <label>Product Serial / License Key
-            <input id="falconKeyInput" type="text" class="dark-input" placeholder="XXXX-XXXX-XXXX-XXXX" />
-          </label>
-        </div>
+        <p class="falcon-sub" style="margin-top:10px;opacity:0.8;">This plugin unlocks automatically once activated in Falcon Access.</p>
         <div id="falconStatusMsg" class="falcon-status-msg"></div>
       </div>
-      <div class="modal-foot">
-        <button id="btnFalconActivate" class="pill-btn gold-cta">Activate Online</button>
+      <div class="modal-foot" style="gap:10px;">
+        <button id="btnCheckFalconActivation" class="pill-btn">Check Activation</button>
+        <button id="btnOpenFalconAccess" class="pill-btn gold-cta">Open Falcon Access</button>
       </div>
     </div>
   </div>

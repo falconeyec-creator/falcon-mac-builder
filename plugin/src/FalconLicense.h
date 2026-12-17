@@ -88,34 +88,34 @@ public:
 
     juce::String getStoredKey() const { return readLicenseFile()["key"].toString(); }
 
-    bool activateKey(const juce::String& email, const juce::String& key, juce::String& outMsg)
+    static bool launchFalconAccess()
     {
-        if (key.trim().isEmpty()) { outMsg = "Please enter a valid license key."; return false; }
-        if (url.isEmpty()) { outMsg = "License server URL not configured. Open Falcon Access app."; return false; }
-
-        juce::DynamicObject::Ptr req = new juce::DynamicObject();
-        req->setProperty("action", "lic.activate");
-        req->setProperty("email", email.trim());
-        req->setProperty("key", key.trim());
-        req->setProperty("machineId", getMachineId());
-        req->setProperty("product", product);
-
-        auto response = postJson(juce::JSON::toString(juce::var(req.get())));
-        if (!response.isObject()) { outMsg = "Could not reach Falcon Access server."; return false; }
-        if (!static_cast<bool>(response["ok"]))
+#if JUCE_WINDOWS
+        const juce::StringArray candidates = {
+            juce::File::getSpecialLocation(juce::File::globalApplicationsDirectory)
+                .getChildFile("Falcon Access").getChildFile("Falcon Access.exe").getFullPathName(),
+            juce::File::getSpecialLocation(juce::File::globalApplicationsDirectoryX86)
+                .getChildFile("Falcon Access").getChildFile("Falcon Access.exe").getFullPathName(),
+            juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                .getParentDirectory().getChildFile("Local").getChildFile("Programs")
+                .getChildFile("Falcon Access").getChildFile("Falcon Access.exe").getFullPathName()
+        };
+#elif JUCE_MAC
+        const juce::StringArray candidates = {
+            "/Applications/Falcon Access.app",
+            juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                .getChildFile("Applications").getChildFile("Falcon Access.app").getFullPathName()
+        };
+#else
+        const juce::StringArray candidates;
+#endif
+        for (const auto& p : candidates)
         {
-            outMsg = errorMessage(response["error"].toString());
-            return false;
+            juce::File f(p);
+            if (f.exists())
+                return f.startAsProcess();
         }
-        juce::DynamicObject::Ptr lic = new juce::DynamicObject();
-        lic->setProperty("product", product);
-        lic->setProperty("machineId", getMachineId());
-        lic->setProperty("key", key.trim());
-        lic->setProperty("email", email.trim());
-        lic->setProperty("token", response["token"].toString().isNotEmpty() ? response["token"].toString() : "activated");
-        writeLicenseFile(juce::var(lic.get()));
-        outMsg = "Activated!";
-        return true;
+        return false;
     }
 
     void revalidate(std::function<void(juce::String reason)> onKilled = {})
