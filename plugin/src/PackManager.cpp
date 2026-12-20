@@ -522,6 +522,7 @@ bool PackManager::loadPackFromDirectory(const juce::File& dir, PackConfig& outCo
     cfg.falconRequired = static_cast<bool>(parsed.getProperty("falconRequired", false));
     cfg.falconProductId = parsed.getProperty("falconProductId", "panchathurya3").toString();
     cfg.falconLicenseUrl = parsed.getProperty("falconLicenseUrl", "https://script.google.com/macros/s/AKfycbxQXBj8iwMEoewXqusCYd9A5aXeILVw8bwIX_tZQg1SvxszZaiwD6ZjSFFCYFk_5nBEEg/exec").toString();
+    cfg.savedThalaPatterns = parsed.getProperty("savedThalaPatterns", juce::var());
     cfg.defaultBpm = static_cast<double>(parsed.getProperty("defaultBpm", 120.0));
 
     auto bgRel = parsed.getProperty("stageBackground", "stage_bg.png").toString();
@@ -678,6 +679,18 @@ bool PackManager::savePackToDirectory(const juce::File& dir, const PackConfig& c
     rootObj->setProperty("falconLicenseUrl", config.falconLicenseUrl);
     rootObj->setProperty("defaultBpm", config.defaultBpm);
     rootObj->setProperty("aboutNote", config.aboutNote);
+    juce::Array<juce::var> credArr;
+    for (const auto& ce : config.credits)
+    {
+        if (ce.name.isEmpty() && ce.role.isEmpty()) continue;
+        auto* co = new juce::DynamicObject();
+        co->setProperty("name", ce.name);
+        co->setProperty("role", ce.role);
+        credArr.add(juce::var(co));
+    }
+    rootObj->setProperty("credits", credArr);
+    if (config.savedThalaPatterns.isArray())
+        rootObj->setProperty("savedThalaPatterns", config.savedThalaPatterns);
     rootObj->setProperty("awardTitle", config.awardTitle);
     rootObj->setProperty("awardDescription", config.awardDescription);
     rootObj->setProperty("awardImage", "award_img.png");

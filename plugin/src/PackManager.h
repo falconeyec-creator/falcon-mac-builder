@@ -105,6 +105,7 @@ struct PackConfig
     bool falconRequired = false;
     juce::String falconProductId = "panchathurya3";
     juce::String falconLicenseUrl = "https://script.google.com/macros/s/AKfycbxQXBj8iwMEoewXqusCYd9A5aXeILVw8bwIX_tZQg1SvxszZaiwD6ZjSFFCYFk_5nBEEg/exec";
+    juce::var savedThalaPatterns;
     double defaultBpm = 120.0;
     juce::File packDirectory;
     juce::Image customStageImage;

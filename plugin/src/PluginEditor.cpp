@@ -39,7 +39,7 @@ PanchathuryaAudioProcessorEditor::PanchathuryaAudioProcessorEditor(PanchathuryaA
     setResizeLimits(960, 600, 2200, 1400);
 
 #if JUCE_WEB_BROWSER
-    lastActivatedState = !audioProcessor.isLicenseRequired() || audioProcessor.isPluginActivated();
+    lastActivatedState = audioProcessor.refreshActivationStatus();
 
     auto userDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
                            .getChildFile("Panchathurya3")
@@ -68,19 +68,32 @@ PanchathuryaAudioProcessorEditor::PanchathuryaAudioProcessorEditor(PanchathuryaA
     webView->setBounds(getLocalBounds());
     webView->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
 
-    if (audioProcessor.isLicenseRequired() && audioProcessor.isPluginActivated())
-    {
-        licenseWatchdog = std::make_unique<LicenseWatchdog>(
-            audioProcessor.getLicenseManager(),
-            [this](juce::String reason) {
-                lastActivatedState = false;
-                pushFullState(reason);
-            });
-    }
+    ensureLicenseWatchdogStarted();
 
     startTimerHz(30);
 #endif
 }
+
+#if JUCE_WEB_BROWSER
+void PanchathuryaAudioProcessorEditor::ensureLicenseWatchdogStarted()
+{
+    if (!licenseWatchdog && audioProcessor.isLicenseRequired() && audioProcessor.isPluginActivated())
+    {
+        juce::Component::SafePointer<PanchathuryaAudioProcessorEditor> safeThis(this);
+        auto* proc = &audioProcessor;
+        licenseWatchdog = std::make_unique<LicenseWatchdog>(
+            audioProcessor.getLicenseManager(),
+            [safeThis, proc](juce::String reason) {
+                proc->refreshActivationStatus();
+                if (safeThis != nullptr)
+                {
+                    safeThis->lastActivatedState = false;
+                    safeThis->pushFullState(reason);
+                }
+            });
+    }
+}
+#endif
 
 PanchathuryaAudioProcessorEditor::~PanchathuryaAudioProcessorEditor()
 {
@@ -216,6 +229,8 @@ void PanchathuryaAudioProcessorEditor::pushFullState(const juce::String& falconM
     root->setProperty("falconLocked", audioProcessor.isLicenseRequired() && !audioProcessor.isPluginActivated());
     root->setProperty("falconProductId", cfg.falconProductId);
     root->setProperty("falconMachineId", panchathurya::LicenseManager::getMachineId());
+    if (cfg.savedThalaPatterns.isArray())
+        root->setProperty("savedThalaPatterns", cfg.savedThalaPatterns);
     if (falconMsg.isNotEmpty())
         root->setProperty("falconMessage", falconMsg);
 
@@ -352,8 +367,7 @@ void PanchathuryaAudioProcessorEditor::handleWebCommand(const juce::var& v)
     }
     if (cmd == "stopAll")
     {
-        for (int i = 0; i < 24; ++i)
-            audioProcessor.triggerPadFromUI(i, false);
+        audioProcessor.stopAllVoices();
         return;
     }
     if (cmd == "selectPreset")
@@ -503,11 +517,17 @@ void PanchathuryaAudioProcessorEditor::handleWebCommand(const juce::var& v)
             pushFullState("Please open the Falcon Access app manually, sign in, and activate this product.");
         return;
     }
+    if (cmd == "copyMachineId")
+    {
+        juce::SystemClipboard::copyTextToClipboard(panchathurya::LicenseManager::getMachineId());
+        return;
+    }
     if (cmd == "checkFalconActivation")
     {
-        if (!audioProcessor.isLicenseRequired() || audioProcessor.isPluginActivated())
+        if (audioProcessor.refreshActivationStatus())
         {
             lastActivatedState = true;
+            ensureLicenseWatchdogStarted();
             pushFullState("Activated via Falcon Access!");
         }
         else
@@ -560,10 +580,19 @@ void PanchathuryaAudioProcessorEditor::handleWebCommand(const juce::var& v)
 
 void PanchathuryaAudioProcessorEditor::timerCallback()
 {
-    const bool nowActivated = !audioProcessor.isLicenseRequired() || audioProcessor.isPluginActivated();
+    if (++licensePollTickCounter >= 30)
+    {
+        licensePollTickCounter = 0;
+        if (audioProcessor.isLicenseRequired())
+            audioProcessor.refreshActivationStatus();
+    }
+
+    const bool nowActivated = audioProcessor.isPluginActivated();
     if (nowActivated != lastActivatedState)
     {
         lastActivatedState = nowActivated;
+        if (nowActivated)
+            ensureLicenseWatchdogStarted();
         pushFullState(nowActivated ? "Activated via Falcon Access!" : "");
     }
 
@@ -608,16 +637,18 @@ void PanchathuryaAudioProcessorEditor::promptLoadWavForSlot(int slotIndex)
         juce::File::getSpecialLocation(juce::File::userDesktopDirectory),
         "*.wav;*.aif;*.aiff;*.flac");
 
+    juce::Component::SafePointer<PanchathuryaAudioProcessorEditor> safeThis(this);
     activeChooser->launchAsync(juce::FileBrowserComponent::openMode
                                | juce::FileBrowserComponent::canSelectFiles
                                | juce::FileBrowserComponent::canSelectMultipleItems,
-                               [this, slotIndex](const juce::FileChooser& fc) {
+                               [safeThis, slotIndex](const juce::FileChooser& fc) {
+        if (safeThis == nullptr) return;
         const auto results = fc.getResults();
         bool anyLoaded = false;
         for (int i = 0; i < results.size() && (slotIndex + i) < kNumSlots; ++i)
-            if (audioProcessor.loadWavIntoSlot(slotIndex + i, results.getReference(i)))
+            if (safeThis->audioProcessor.loadWavIntoSlot(slotIndex + i, results.getReference(i)))
                 anyLoaded = true;
-        if (anyLoaded) pushFullState();
+        if (anyLoaded) safeThis->pushFullState();
     });
 }
 
@@ -627,11 +658,13 @@ void PanchathuryaAudioProcessorEditor::promptImportWavFolder()
         "Select Folder Containing WAV Samples",
         juce::File::getSpecialLocation(juce::File::userDesktopDirectory));
 
+    juce::Component::SafePointer<PanchathuryaAudioProcessorEditor> safeThis(this);
     activeChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
-                               [this](const juce::FileChooser& fc) {
+                               [safeThis](const juce::FileChooser& fc) {
+        if (safeThis == nullptr) return;
         auto dir = fc.getResult();
-        if (dir.isDirectory() && audioProcessor.importWavFolder(dir) > 0)
-            pushFullState();
+        if (dir.isDirectory() && safeThis->audioProcessor.importWavFolder(dir) > 0)
+            safeThis->pushFullState();
     });
 }
 
@@ -641,11 +674,13 @@ void PanchathuryaAudioProcessorEditor::promptLoadPackFolder()
         "Select Panchathurya Pack Folder (containing pack.json)",
         juce::File::getSpecialLocation(juce::File::userDesktopDirectory));
 
+    juce::Component::SafePointer<PanchathuryaAudioProcessorEditor> safeThis(this);
     activeChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
-                               [this](const juce::FileChooser& fc) {
+                               [safeThis](const juce::FileChooser& fc) {
+        if (safeThis == nullptr) return;
         auto dir = fc.getResult();
         if (dir.isDirectory())
-            audioProcessor.loadExternalPack(dir);
+            safeThis->audioProcessor.loadExternalPack(dir);
     });
 }
 
@@ -655,11 +690,13 @@ void PanchathuryaAudioProcessorEditor::promptSavePackFolder()
         "Choose Folder to Save Pack",
         juce::File::getSpecialLocation(juce::File::userDesktopDirectory));
 
+    juce::Component::SafePointer<PanchathuryaAudioProcessorEditor> safeThis(this);
     activeChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectDirectories,
-                               [this](const juce::FileChooser& fc) {
+                               [safeThis](const juce::FileChooser& fc) {
+        if (safeThis == nullptr) return;
         auto dir = fc.getResult();
         if (dir != juce::File())
-            audioProcessor.saveCurrentPackTo(dir);
+            safeThis->audioProcessor.saveCurrentPackTo(dir);
     });
 }
 
@@ -670,11 +707,13 @@ void PanchathuryaAudioProcessorEditor::promptCustomBackgroundImage()
         juce::File::getSpecialLocation(juce::File::userPicturesDirectory),
         "*.png;*.jpg;*.jpeg");
 
+    juce::Component::SafePointer<PanchathuryaAudioProcessorEditor> safeThis(this);
     activeChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                               [this](const juce::FileChooser& fc) {
+                               [safeThis](const juce::FileChooser& fc) {
+        if (safeThis == nullptr) return;
         auto f = fc.getResult();
-        if (f.existsAsFile() && audioProcessor.setCustomStageBackground(f))
-            pushFullState();
+        if (f.existsAsFile() && safeThis->audioProcessor.setCustomStageBackground(f))
+            safeThis->pushFullState();
     });
 }
 

@@ -58,6 +58,7 @@ public:
     bool saveCurrentPackTo(const juce::File& dir);
 
     void triggerPadFromUI(int slotIndex, bool isNoteOn, float velocity = 0.9f);
+    void stopAllVoices();
     void setModifiersFromUI(const PerformanceModifiers& mods);
     PerformanceModifiers getModifiers() const;
 
@@ -73,6 +74,7 @@ public:
     LicenseManager& getLicenseManager() noexcept { return licenseManager; }
     bool isLicenseRequired() const noexcept;
     bool isPluginActivated() const noexcept;
+    bool refreshActivationStatus();
 
     std::atomic<bool> packChangedFlag { false };
 
@@ -116,6 +118,19 @@ private:
     juce::MidiBuffer uiMidiQueue;
     juce::SpinLock uiMidiLock;
     juce::File customBgImageFile;
+    std::atomic<bool> cachedActivated { true };
+
+    struct LicensePollTimer : public juce::Timer
+    {
+        explicit LicensePollTimer(PanchathuryaAudioProcessor& p) : owner(p) {}
+        void timerCallback() override
+        {
+            if (owner.isLicenseRequired())
+                owner.refreshActivationStatus();
+        }
+        PanchathuryaAudioProcessor& owner;
+    };
+    LicensePollTimer licensePollTimer { *this };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PanchathuryaAudioProcessor)
 };

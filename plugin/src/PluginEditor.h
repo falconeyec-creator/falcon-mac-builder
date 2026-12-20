@@ -37,6 +37,10 @@ private:
 #endif
 
     std::unique_ptr<LicenseWatchdog> licenseWatchdog;
+#if JUCE_WEB_BROWSER
+    void ensureLicenseWatchdogStarted();
+    int licensePollTickCounter = 0;
+#endif
     float meterLevelL = 0.0f;
     float meterLevelR = 0.0f;
     int lastSentSeqStep = -1;

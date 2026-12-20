@@ -10,12 +10,18 @@ PanchathuryaAudioProcessor::PanchathuryaAudioProcessor()
 {
     packConfig = packManager.loadDefaultOrBundledPack();
     licenseManager.configure(packConfig.falconProductId, packConfig.falconLicenseUrl);
+    refreshActivationStatus();
+    if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+        licensePollTimer.startTimer(1000);
     lastHostBpm.store(packConfig.defaultBpm > 10.0 ? packConfig.defaultBpm : 120.0, std::memory_order_relaxed);
     if (!packConfig.presets.empty())
         applyPresetParameters(packConfig.presets[0]);
 }
 
-PanchathuryaAudioProcessor::~PanchathuryaAudioProcessor() = default;
+PanchathuryaAudioProcessor::~PanchathuryaAudioProcessor()
+{
+    licensePollTimer.stopTimer();
+}
 
 juce::AudioProcessorValueTreeState::ParameterLayout PanchathuryaAudioProcessor::createParameterLayout()
 {
@@ -161,6 +167,7 @@ void PanchathuryaAudioProcessor::loadExternalPack(const juce::File& packDir)
         licenseManager.configure(packConfig.falconProductId, packConfig.falconLicenseUrl);
         activePresetIndex.store(0, std::memory_order_relaxed);
     }
+    refreshActivationStatus();
 
     if (!packConfig.presets.empty())
         applyPresetParameters(packConfig.presets[0]);
@@ -309,6 +316,12 @@ void PanchathuryaAudioProcessor::triggerPadFromUI(int slotIndex, bool isNoteOn, 
         uiMidiQueue.addEvent(juce::MidiMessage::noteOff(1, midiNote), 0);
 }
 
+void PanchathuryaAudioProcessor::stopAllVoices()
+{
+    const juce::SpinLock::ScopedLockType sl(uiMidiLock);
+    uiMidiQueue.addEvent(juce::MidiMessage::allSoundOff(1), 0);
+}
+
 void PanchathuryaAudioProcessor::setModifiersFromUI(const PerformanceModifiers& mods)
 {
     const juce::SpinLock::ScopedLockType sl(modLock);
@@ -355,11 +368,18 @@ bool PanchathuryaAudioProcessor::isLicenseRequired() const noexcept
     return packConfig.falconRequired;
 }
 
+bool PanchathuryaAudioProcessor::refreshActivationStatus()
+{
+    const bool ok = !isLicenseRequired() || licenseManager.isActivated();
+    cachedActivated.store(ok, std::memory_order_relaxed);
+    return ok;
+}
+
 bool PanchathuryaAudioProcessor::isPluginActivated() const noexcept
 {
     if (!isLicenseRequired())
         return true;
-    return licenseManager.isActivated();
+    return cachedActivated.load(std::memory_order_relaxed);
 }
 
 void PanchathuryaAudioProcessor::handleMidiMessage(const juce::MidiMessage& msg, const PresetData& preset)
@@ -451,6 +471,12 @@ void PanchathuryaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
+    if (!isPluginActivated())
+    {
+        midiMessages.clear();
+        return;
+    }
+
     bool hostIsPlaying = false;
     double hostPpq = -1.0;
 
@@ -495,16 +521,22 @@ void PanchathuryaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     // Built-in 16-Step Thala Sequencer
     const bool seqPlay = apvts.getRawParameterValue("seqPlay")->load() > 0.5f;
+    const bool isManualTempo = apvts.getRawParameterValue("tempoMode")->load() > 0.5f;
     if (seqPlay)
     {
         static const double stepsPerBeat[3] = { 2.0, 4.0, 6.0 };
         const double spb = stepsPerBeat[juce::jlimit(0, 2, presetSnapshot.seq.rateDivision)];
         const int numSteps = juce::jlimit(2, kMaxSeqSteps, presetSnapshot.seq.stepCount);
+        const double swing = juce::jlimit(0.0, 0.45, static_cast<double>(presetSnapshot.seq.swing));
         int triggeredStep = -1;
 
-        if (hostIsPlaying && hostPpq >= 0.0)
+        if (!isManualTempo && hostIsPlaying && hostPpq >= 0.0)
         {
-            const int s = static_cast<int>(std::floor(hostPpq * spb)) % numSteps;
+            const double stepPos = hostPpq * spb;
+            const int pair = static_cast<int>(std::floor(stepPos * 0.5));
+            const double frac = stepPos - static_cast<double>(pair) * 2.0;
+            const int subStep = (frac < (1.0 + swing)) ? 0 : 1;
+            const int s = (pair * 2 + subStep) % numSteps;
             if (s != lastHostSeqStep)
             {
                 lastHostSeqStep = s;
@@ -513,11 +545,14 @@ void PanchathuryaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
         }
         else
         {
-            const double samplesPerStep = (60.0 / bpm / spb) * currentSampleRate;
+            const double baseSamplesPerStep = (60.0 / bpm / spb) * currentSampleRate;
+            const double stepDur = ((seqInternalStep % 2) == 0)
+                                       ? baseSamplesPerStep * (1.0 + swing)
+                                       : baseSamplesPerStep * (1.0 - swing);
             seqSampleAccumulator += static_cast<double>(buffer.getNumSamples());
-            if (seqSampleAccumulator >= samplesPerStep)
+            if (seqSampleAccumulator >= stepDur)
             {
-                seqSampleAccumulator -= samplesPerStep;
+                seqSampleAccumulator -= stepDur;
                 triggeredStep = seqInternalStep;
                 seqInternalStep = (seqInternalStep + 1) % numSteps;
             }
@@ -549,6 +584,8 @@ void PanchathuryaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
     {
         currentSeqStep.store(-1, std::memory_order_relaxed);
         lastHostSeqStep = -1;
+        seqInternalStep = 0;
+        seqSampleAccumulator = 0.0;
     }
 
     int currentSample = 0;

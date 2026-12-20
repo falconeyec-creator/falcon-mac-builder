@@ -1964,7 +1964,29 @@ function bindEvents() {
   document.getElementById('btnCopyMachineId')?.addEventListener('click', () => {
     const id = state.falconMachineId || '';
     if (!id) return;
-    navigator.clipboard?.writeText(id).catch(() => {});
+    if (isNativePlugin) {
+      sendNative('copyMachineId', {});
+    } else if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(id).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = id;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = id;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+    }
     const btn = document.getElementById('btnCopyMachineId');
     if (btn) {
       btn.textContent = 'Copied!';
@@ -2779,6 +2801,12 @@ async function init() {
       if (st.awardTitle !== undefined) state.awardTitle = String(st.awardTitle || '');
       if (st.awardDescription !== undefined) state.awardDescription = String(st.awardDescription || '');
       if (st.hasAwardImage !== undefined) state.hasAwardImage = Boolean(st.hasAwardImage);
+      if (Array.isArray(st.savedThalaPatterns) && st.savedThalaPatterns.length > 0) {
+        const existingIds = new Set(st.savedThalaPatterns.map((p) => p && p.id).filter(Boolean));
+        const userOnly = (state.savedThalaPatterns || []).filter((p) => p && p.id && !existingIds.has(p.id));
+        state.savedThalaPatterns = [...st.savedThalaPatterns, ...userOnly];
+        renderSavedPatternsDropdown();
+      }
       renderAboutModal();
 
       document.body.classList.toggle('customer-locked', state.customerLocked);
@@ -2873,9 +2901,10 @@ async function init() {
         document.querySelectorAll('.seq-led').forEach((l) => l.classList.toggle('playing', Number(l.dataset.step) === state.seqStep));
         const curSeq = currentPreset()?.sequencer;
         if (curSeq && Array.isArray(curSeq.lanes)) {
+          const anySolo = curSeq.lanes.some((l) => Boolean(l && l.solo));
           document.querySelectorAll('.seq-lane').forEach((row, li) => {
             const ln = curSeq.lanes[li];
-            const fired = Boolean(ln && !ln.muted && (ln.steps?.[state.seqStep] || 0) > 0);
+            const fired = Boolean(ln && !ln.muted && (!anySolo || ln.solo) && (ln.steps?.[state.seqStep] || 0) > 0);
             row.classList.toggle('lane-firing', fired);
           });
         }
