@@ -64,7 +64,6 @@ export class StudioAudioEngine {
     };
     this.keyRoot = -1; // -1 = Original WAV pitch (no transpose)
     this.keyScale = 0;
-    this.keyScale = 0;
     this.speedIndex = 1;
     this.mods = {
       halfTime: false, doubleTime: false, reverse: false, pitchDrop: false, octaveUp: false,
@@ -598,7 +597,7 @@ export class StudioAudioEngine {
     panner.connect(envGain);
     envGain.connect(this.inputBus);
 
-    const offset = (slot.slotIndex >= 8 && slot.slotIndex < 16 && this.mods.variation > 0)
+    const offset = (slot.slotIndex >= 12 && slot.slotIndex < 24 && this.mods.variation > 0)
       ? startSec + (endSec - startSec) * (this.mods.variation === 1 ? 0.25 : 0.5)
       : startSec;
 
@@ -613,7 +612,7 @@ export class StudioAudioEngine {
     this.activeVoices.set(slot.slotIndex, voice);
 
     // Articulation IIIt adds subtle flam slap on C4 one-shots
-    if (slot.slotIndex >= 16 && this.mods.articulation === 2 && !isStutterRetrigger) {
+    if (slot.slotIndex >= 24 && this.mods.articulation === 2 && !isStutterRetrigger) {
       setTimeout(() => {
         if (this.ctx) {
           const flam = this.ctx.createBufferSource();
