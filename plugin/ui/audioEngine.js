@@ -10,8 +10,12 @@ export class StudioAudioEngine {
     // Macro FX nodes
     this.lofiCrusher = null;
     this.lofiFilter = null;
+    this.flutterDelay = null;
+    this.flutterLfo = null;
+    this.flutterDepth = null;
     this.shaperNode = null;
     this.transientGain = null;
+    this.monoBassFilter = null;
 
     // Resonator (Bus 4)
     this.resonatorFilter = null;
@@ -93,7 +97,21 @@ export class StudioAudioEngine {
     this.lofiCrusher = this.ctx.createWaveShaper();
     this.lofiFilter = this.ctx.createBiquadFilter();
     this.lofiFilter.type = 'lowpass';
+    this.flutterDelay = this.ctx.createDelay(0.05);
+    this.flutterDelay.delayTime.value = 0.004;
+    this.flutterLfo = this.ctx.createOscillator();
+    this.flutterLfo.type = 'sine';
+    this.flutterLfo.frequency.value = 4.8;
+    this.flutterDepth = this.ctx.createGain();
+    this.flutterDepth.gain.value = 0.0004;
+    this.flutterLfo.connect(this.flutterDepth);
+    this.flutterDepth.connect(this.flutterDelay.delayTime);
+    this.flutterLfo.start();
     this.transientGain = this.ctx.createGain();
+    this.monoBassFilter = this.ctx.createBiquadFilter();
+    this.monoBassFilter.type = 'lowshelf';
+    this.monoBassFilter.frequency.value = 180;
+    this.monoBassFilter.gain.value = 0;
 
     // Resonator (Bus 4)
     this.resonatorFilter = this.ctx.createBiquadFilter();
@@ -146,13 +164,15 @@ export class StudioAudioEngine {
     this.inputBus.connect(this.shaperNode);
     this.shaperNode.connect(this.lofiCrusher);
     this.lofiCrusher.connect(this.lofiFilter);
-    this.lofiFilter.connect(this.transientGain);
+    this.lofiFilter.connect(this.flutterDelay);
+    this.flutterDelay.connect(this.transientGain);
+    this.transientGain.connect(this.monoBassFilter);
 
     // Parallel Resonator
-    this.transientGain.connect(this.resonatorFilter);
+    this.monoBassFilter.connect(this.resonatorFilter);
     this.resonatorFilter.connect(this.resonatorMix);
 
-    this.transientGain.connect(this.widthSplitter);
+    this.monoBassFilter.connect(this.widthSplitter);
     this.resonatorMix.connect(this.widthSplitter);
 
     this.widthSplitter.connect(this.widthMerger, 0, 0);
@@ -257,16 +277,23 @@ export class StudioAudioEngine {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
 
-    // 1. LoFi (Bit + Freq)
+    // 1. LoFi (Bit + Freq + Flutter)
     this.lofiCrusher.curve = this._makeBitCrushCurve(this.fxDetail.lofiBit);
     const lpFreq = 20000 - this.fxDetail.lofiFreq * 18500;
     this.lofiFilter.frequency.setTargetAtTime(Math.max(900, lpFreq), now, 0.02);
+    if (this.flutterDepth) {
+      this.flutterDepth.gain.setTargetAtTime((this.fxDetail.lofiFlutter || 0) * 0.0022, now, 0.02);
+    }
 
-    // 2. Transient & Drive
+    // 2. Transient & Drive (Attack, Sustain, Gain, Soft Clip)
     this.shaperNode.curve = this._makeSaturationCurve(
       this.fxDetail.lofiBit * 0.35 + (this.fxDetail.lofiDrive || 0) * 0.45 + (this.fxDetail.transClip || 0) * 0.3 + (this.busFx.bus4On ? this.busFx.resDrive * 0.8 : 0)
     );
-    this.transientGain.gain.setTargetAtTime(0.75 + this.fxDetail.transGain * 0.55, now, 0.02);
+    const sustainFactor = 0.85 + (this.fxDetail.transSustain ?? 0.3) * 0.45;
+    this.transientGain.gain.setTargetAtTime((0.75 + this.fxDetail.transGain * 0.55) * sustainFactor, now, 0.02);
+    if (this.monoBassFilter) {
+      this.monoBassFilter.gain.setTargetAtTime(((this.fxDetail.monoBass ?? 0.35) - 0.35) * 4.5, now, 0.03);
+    }
 
     // 3. Resonator (Bus 4)
     const resHz = 120 * Math.pow(35, this.busFx.resFreq);

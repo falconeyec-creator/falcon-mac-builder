@@ -30,11 +30,37 @@ juce::AudioProcessorValueTreeState::ParameterLayout PanchathuryaAudioProcessor::
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID("lofi", 1), "LoFi", 0.0f, 1.0f, 0.08f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("lofiFreq", 1), "LoFi Tone", 0.0f, 1.0f, 0.08f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("lofiFlutter", 1), "LoFi Flutter", 0.0f, 1.0f, 0.12f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("lofiDrive", 1), "LoFi Tape Sat", 0.0f, 1.0f, 0.15f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID("transient", 1), "Transient", 0.0f, 1.0f, 0.35f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("transSustain", 1), "Transient Sustain", 0.0f, 1.0f, 0.30f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("transGain", 1), "Transient Gain", 0.0f, 1.0f, 0.50f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("transClip", 1), "Transient Soft Clip", 0.0f, 1.0f, 0.20f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID("width", 1), "Width", 0.0f, 1.0f, 0.55f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("monoBass", 1), "Mono Bass", 0.0f, 1.0f, 0.35f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("haasMs", 1), "Haas Width", 0.0f, 1.0f, 0.30f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID("reverb", 1), "Reverb", 0.0f, 1.0f, 0.38f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("revEarly", 1), "Reverb Early Mix", 0.0f, 1.0f, 0.35f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("revSize", 1), "Reverb Size", 0.0f, 1.0f, 0.65f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("revLpf", 1), "Reverb LPF", 0.0f, 1.0f, 0.72f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("revPreDelay", 1), "Reverb PreDelay", 0.0f, 1.0f, 0.15f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("revHpf", 1), "Reverb HPF", 0.0f, 1.0f, 0.12f));
 
     // Advanced Master FX
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
@@ -111,6 +137,7 @@ bool PanchathuryaAudioProcessor::isBusesLayoutSupported(const BusesLayout& layou
 void PanchathuryaAudioProcessor::applyPresetParameters(const PresetData& p)
 {
     if (auto* param = apvts.getParameter("lofi"))       param->setValueNotifyingHost(p.lofi);
+    if (auto* param = apvts.getParameter("lofiFreq"))   param->setValueNotifyingHost(p.lofi);
     if (auto* param = apvts.getParameter("transient"))  param->setValueNotifyingHost(p.transient);
     if (auto* param = apvts.getParameter("width"))      param->setValueNotifyingHost(p.width);
     if (auto* param = apvts.getParameter("reverb"))     param->setValueNotifyingHost(p.reverb);
@@ -611,9 +638,22 @@ void PanchathuryaAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, 
 
     AdvancedFXParams fx;
     fx.lofi          = apvts.getRawParameterValue("lofi")->load();
+    fx.lofiFreq      = apvts.getRawParameterValue("lofiFreq")->load();
+    fx.lofiFlutter   = apvts.getRawParameterValue("lofiFlutter")->load();
+    fx.lofiDrive     = apvts.getRawParameterValue("lofiDrive")->load();
     fx.transient     = apvts.getRawParameterValue("transient")->load();
+    fx.transSustain  = apvts.getRawParameterValue("transSustain")->load();
+    fx.transGain     = apvts.getRawParameterValue("transGain")->load();
+    fx.transClip     = apvts.getRawParameterValue("transClip")->load();
     fx.width         = apvts.getRawParameterValue("width")->load();
+    fx.monoBass      = apvts.getRawParameterValue("monoBass")->load();
+    fx.haasMs        = apvts.getRawParameterValue("haasMs")->load();
     fx.reverb        = apvts.getRawParameterValue("reverb")->load();
+    fx.revEarly      = apvts.getRawParameterValue("revEarly")->load();
+    fx.revSize       = apvts.getRawParameterValue("revSize")->load();
+    fx.revLpf        = apvts.getRawParameterValue("revLpf")->load();
+    fx.revPreDelay   = apvts.getRawParameterValue("revPreDelay")->load();
+    fx.revHpf        = apvts.getRawParameterValue("revHpf")->load();
     fx.drive         = apvts.getRawParameterValue("drive")->load();
     fx.delayMix      = apvts.getRawParameterValue("delayMix")->load();
     fx.delayFeedback = apvts.getRawParameterValue("delayFeedback")->load();

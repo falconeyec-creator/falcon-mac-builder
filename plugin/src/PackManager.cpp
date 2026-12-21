@@ -620,10 +620,12 @@ bool PackManager::loadPackFromDirectory(const juce::File& dir, PackConfig& outCo
                     s.gainDb = static_cast<float>(sVar.getProperty("gainDb", 0.0));
                     s.pan = static_cast<float>(sVar.getProperty("pan", 0.0));
                     s.tuneSemitones = static_cast<float>(sVar.getProperty("tuneSemitones", 0.0));
+                    s.slotSpeed = juce::jlimit(0.25f, 4.0f, static_cast<float>(sVar.getProperty("slotSpeed", 1.0)));
                     s.startNorm = static_cast<float>(sVar.getProperty("startNorm", 0.0));
                     s.endNorm = static_cast<float>(sVar.getProperty("endNorm", 1.0));
                     s.attackMs = static_cast<float>(sVar.getProperty("attackMs", 2.0));
                     s.releaseMs = static_cast<float>(sVar.getProperty("releaseMs", 140.0));
+                    s.loCutHz = juce::jlimit(20.0f, 2000.0f, static_cast<float>(sVar.getProperty("loCutHz", 20.0)));
                     s.cutoffHz = static_cast<float>(sVar.getProperty("cutoffHz", 20000.0));
                     s.resonance = static_cast<float>(sVar.getProperty("resonance", 0.7));
                     s.filterMode = static_cast<int>(sVar.getProperty("filterMode", 0));
@@ -754,10 +756,12 @@ bool PackManager::savePackToDirectory(const juce::File& dir, const PackConfig& c
             sObj->setProperty("gainDb", s.gainDb);
             sObj->setProperty("pan", s.pan);
             sObj->setProperty("tuneSemitones", s.tuneSemitones);
+            sObj->setProperty("slotSpeed", s.slotSpeed);
             sObj->setProperty("startNorm", s.startNorm);
             sObj->setProperty("endNorm", s.endNorm);
             sObj->setProperty("attackMs", s.attackMs);
             sObj->setProperty("releaseMs", s.releaseMs);
+            sObj->setProperty("loCutHz", s.loCutHz);
             sObj->setProperty("cutoffHz", s.cutoffHz);
             sObj->setProperty("resonance", s.resonance);
             sObj->setProperty("filterMode", s.filterMode);

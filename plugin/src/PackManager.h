@@ -27,10 +27,12 @@ struct SlotData
     float gainDb = 0.0f;
     float pan = 0.0f;         // -1..1
     float tuneSemitones = 0.0f;
+    float slotSpeed = 1.0f;   // 0.25..4.0
     float startNorm = 0.0f;   // 0..1
     float endNorm = 1.0f;     // 0..1
     float attackMs = 2.0f;
     float releaseMs = 140.0f;
+    float loCutHz = 20.0f;
     float cutoffHz = 20000.0f;
     float resonance = 0.7f;
     int filterMode = 0;       // 0=LP, 1=HP, 2=BP

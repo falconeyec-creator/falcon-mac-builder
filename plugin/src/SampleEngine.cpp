@@ -94,6 +94,8 @@ void SampleEngine::triggerSlot(int slotIndex, float velocity, const SlotData& sl
     v->tapeStopFactor = 1.0f;
     v->riseSemis = 0.0f;
     v->stutterCounter = 0;
+    v->hpPrevInL = v->hpPrevOutL = 0.0;
+    v->hpPrevInR = v->hpPrevOutR = 0.0;
     v->svfLowL = v->svfBandL = 0.0;
     v->svfLowR = v->svfBandR = 0.0;
     v->age = ++voiceAgeCounter;
@@ -167,6 +169,7 @@ void SampleEngine::renderNextBlock(juce::AudioBuffer<float>& output, int startSa
         const float* srcR = buf.getNumChannels() > 1 ? buf.getReadPointer(1) : srcL;
 
         double ratio = slot.sampleRate / currentSampleRate;
+        ratio *= juce::jlimit(0.25, 4.0, static_cast<double>(slot.slotSpeed));
         // Loops ALWAYS sync to effective tempo (DAW Host or Manual BPM) automatically!
         if ((slot.isLoop || useHostSync) && slot.originalBpm > 10.0 && hostBpm > 10.0)
             ratio *= (hostBpm / slot.originalBpm) * globalSpeedMult;
@@ -198,6 +201,11 @@ void SampleEngine::renderNextBlock(juce::AudioBuffer<float>& output, int startSa
         const float panAngle = (slot.pan + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
         const float panL = std::cos(panAngle) * 1.4142f * gainLin;
         const float panR = std::sin(panAngle) * 1.4142f * gainLin;
+
+        // Per-voice 1-pole highpass (Lo Cut)
+        const bool loCutActive = slot.loCutHz > 25.0f;
+        const double safeLoCut = juce::jlimit(20.0, 2000.0, static_cast<double>(slot.loCutHz));
+        const double hpCoeff = std::exp(-juce::MathConstants<double>::twoPi * safeLoCut / currentSampleRate);
 
         // Chamberlin SVF parameters (safe up to ~0.42 * sr)
         const bool filterActive = (slot.filterMode != 0) || (slot.cutoffHz < 19200.0f);
@@ -246,6 +254,19 @@ void SampleEngine::renderNextBlock(juce::AudioBuffer<float>& output, int startSa
 
             double sL = srcL[idx0] + (srcL[idx1] - srcL[idx0]) * frac;
             double sR = srcR[idx0] + (srcR[idx1] - srcR[idx0]) * frac;
+
+            if (loCutActive)
+            {
+                const double yL = hpCoeff * (v.hpPrevOutL + sL - v.hpPrevInL);
+                v.hpPrevInL = sL;
+                v.hpPrevOutL = yL;
+                sL = yL;
+
+                const double yR = hpCoeff * (v.hpPrevOutR + sR - v.hpPrevInR);
+                v.hpPrevInR = sR;
+                v.hpPrevOutR = yR;
+                sR = yR;
+            }
 
             if (filterActive)
             {

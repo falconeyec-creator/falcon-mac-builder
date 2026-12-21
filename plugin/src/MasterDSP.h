@@ -10,9 +10,25 @@ namespace panchathurya
 struct AdvancedFXParams
 {
     float lofi = 0.08f;
+    float lofiFreq = 0.08f;
+    float lofiFlutter = 0.12f;
+    float lofiDrive = 0.15f;
+
     float transient = 0.35f;
+    float transSustain = 0.30f;
+    float transGain = 0.50f;
+    float transClip = 0.20f;
+
     float width = 0.55f;
+    float monoBass = 0.35f;
+    float haasMs = 0.30f;
+
     float reverb = 0.38f;
+    float revEarly = 0.35f;
+    float revSize = 0.65f;
+    float revLpf = 0.72f;
+    float revPreDelay = 0.15f;
+    float revHpf = 0.12f;
 
     float drive = 0.12f;
     float delayMix = 0.18f;
@@ -47,14 +63,19 @@ private:
     double lofiLpL = 0.0, lofiLpR = 0.0;
     double lofiHpL = 0.0, lofiHpR = 0.0;
     double lofiHpPrevInL = 0.0, lofiHpPrevInR = 0.0;
+    double flutterPhase = 0.0;
+    std::vector<float> flutterBufL;
+    std::vector<float> flutterBufR;
+    int flutterWritePos = 0;
 
     // Transient shaper envelopes
     double fastEnvL = 0.0, fastEnvR = 0.0;
     double slowEnvL = 0.0, slowEnvR = 0.0;
 
-    // Width Haas micro-delay
+    // Width Haas micro-delay & mono-bass crossover
     std::vector<float> haasBuffer;
     int haasWritePos = 0;
+    double mbLpL = 0.0, mbLpR = 0.0;
 
     // Stereo Ping-Pong Delay
     std::vector<float> delayBufL;
@@ -74,6 +95,12 @@ private:
     juce::dsp::Reverb reverb;
     juce::dsp::Reverb::Parameters reverbParams;
     juce::AudioBuffer<float> wetBuffer;
+    std::vector<float> revPreBufL;
+    std::vector<float> revPreBufR;
+    int revPreWritePos = 0;
+    double revLpL = 0.0, revLpR = 0.0;
+    double revHpL = 0.0, revHpR = 0.0;
+    double revHpPrevInL = 0.0, revHpPrevInR = 0.0;
 
     std::atomic<float> peakL { 0.0f };
     std::atomic<float> peakR { 0.0f };

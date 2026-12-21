@@ -64,6 +64,10 @@ private:
         int stutterCounter = 0;
         double stutterAnchor = 0.0;
 
+        // Per-voice 1-pole highpass (Lo Cut)
+        double hpPrevInL = 0.0, hpPrevOutL = 0.0;
+        double hpPrevInR = 0.0, hpPrevOutR = 0.0;
+
         // Chamberlin SVF filter state per channel
         double svfLowL = 0.0, svfBandL = 0.0;
         double svfLowR = 0.0, svfBandR = 0.0;

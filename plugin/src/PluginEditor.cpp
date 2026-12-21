@@ -243,17 +243,29 @@ void PanchathuryaAudioProcessorEditor::pushFullState(const juce::String& falconM
     if (initTab.isNotEmpty())
         root->setProperty("initTab", initTab);
 
-    // Master FX state
+    // Master FX state (all 17 FX Rack knobs)
     juce::DynamicObject::Ptr fxObj = new juce::DynamicObject();
     const float lofiVal  = apvts.getRawParameterValue("lofi")->load();
     const float transVal = apvts.getRawParameterValue("transient")->load();
     const float widthVal = apvts.getRawParameterValue("width")->load();
     const float revVal   = apvts.getRawParameterValue("reverb")->load();
     fxObj->setProperty("lofiBit", lofiVal);
-    fxObj->setProperty("lofiFreq", lofiVal);
+    fxObj->setProperty("lofiFreq", apvts.getRawParameterValue("lofiFreq")->load());
+    fxObj->setProperty("lofiFlutter", apvts.getRawParameterValue("lofiFlutter")->load());
+    fxObj->setProperty("lofiDrive", apvts.getRawParameterValue("lofiDrive")->load());
     fxObj->setProperty("transAttack", transVal);
+    fxObj->setProperty("transSustain", apvts.getRawParameterValue("transSustain")->load());
+    fxObj->setProperty("transGain", apvts.getRawParameterValue("transGain")->load());
+    fxObj->setProperty("transClip", apvts.getRawParameterValue("transClip")->load());
     fxObj->setProperty("width", widthVal);
+    fxObj->setProperty("monoBass", apvts.getRawParameterValue("monoBass")->load());
+    fxObj->setProperty("haasMs", apvts.getRawParameterValue("haasMs")->load());
     fxObj->setProperty("revMix", revVal);
+    fxObj->setProperty("revEarly", apvts.getRawParameterValue("revEarly")->load());
+    fxObj->setProperty("revSize", apvts.getRawParameterValue("revSize")->load());
+    fxObj->setProperty("revLpf", apvts.getRawParameterValue("revLpf")->load());
+    fxObj->setProperty("revPreDelay", apvts.getRawParameterValue("revPreDelay")->load());
+    fxObj->setProperty("revHpf", apvts.getRawParameterValue("revHpf")->load());
     root->setProperty("fx", juce::var(fxObj.get()));
 
     juce::DynamicObject::Ptr busObj = new juce::DynamicObject();
@@ -321,10 +333,12 @@ void PanchathuryaAudioProcessorEditor::pushFullState(const juce::String& falconM
             sObj->setProperty("gainDb", s.gainDb);
             sObj->setProperty("pan", s.pan);
             sObj->setProperty("tuneSemitones", s.tuneSemitones);
+            sObj->setProperty("slotSpeed", s.slotSpeed);
             sObj->setProperty("startNorm", s.startNorm);
             sObj->setProperty("endNorm", s.endNorm);
             sObj->setProperty("attackMs", s.attackMs);
             sObj->setProperty("releaseMs", s.releaseMs);
+            sObj->setProperty("loCutHz", s.loCutHz);
             sObj->setProperty("cutoffHz", s.cutoffHz);
             sObj->setProperty("resonance", s.resonance);
             sObj->setProperty("filterMode", s.filterMode);
@@ -395,7 +409,12 @@ void PanchathuryaAudioProcessorEditor::handleWebCommand(const juce::var& v)
     }
     if (cmd == "setMacros")
     {
-        if (v.hasProperty("lofi"))      setParamRawNormalized(apvts, "lofi", static_cast<float>(v["lofi"]));
+        if (v.hasProperty("lofi"))
+        {
+            const float lf = static_cast<float>(v["lofi"]);
+            setParamRawNormalized(apvts, "lofi", lf);
+            setParamRawNormalized(apvts, "lofiFreq", lf);
+        }
         if (v.hasProperty("transient")) setParamRawNormalized(apvts, "transient", static_cast<float>(v["transient"]));
         if (v.hasProperty("width"))     setParamRawNormalized(apvts, "width", static_cast<float>(v["width"]));
         if (v.hasProperty("reverb"))    setParamRawNormalized(apvts, "reverb", static_cast<float>(v["reverb"]));
@@ -403,11 +422,23 @@ void PanchathuryaAudioProcessorEditor::handleWebCommand(const juce::var& v)
     }
     if (cmd == "setFxDetail")
     {
-        if (v.hasProperty("lofiBit"))     setParamRawNormalized(apvts, "lofi", static_cast<float>(v["lofiBit"]));
-        if (v.hasProperty("lofiFreq"))    setParamRawNormalized(apvts, "lofi", static_cast<float>(v["lofiFreq"]));
-        if (v.hasProperty("transAttack")) setParamRawNormalized(apvts, "transient", static_cast<float>(v["transAttack"]));
-        if (v.hasProperty("width"))       setParamRawNormalized(apvts, "width", static_cast<float>(v["width"]));
-        if (v.hasProperty("revMix"))      setParamRawNormalized(apvts, "reverb", static_cast<float>(v["revMix"]));
+        if (v.hasProperty("lofiBit"))      setParamRawNormalized(apvts, "lofi", static_cast<float>(v["lofiBit"]));
+        if (v.hasProperty("lofiFreq"))     setParamRawNormalized(apvts, "lofiFreq", static_cast<float>(v["lofiFreq"]));
+        if (v.hasProperty("lofiFlutter"))  setParamRawNormalized(apvts, "lofiFlutter", static_cast<float>(v["lofiFlutter"]));
+        if (v.hasProperty("lofiDrive"))    setParamRawNormalized(apvts, "lofiDrive", static_cast<float>(v["lofiDrive"]));
+        if (v.hasProperty("transAttack"))  setParamRawNormalized(apvts, "transient", static_cast<float>(v["transAttack"]));
+        if (v.hasProperty("transSustain")) setParamRawNormalized(apvts, "transSustain", static_cast<float>(v["transSustain"]));
+        if (v.hasProperty("transGain"))    setParamRawNormalized(apvts, "transGain", static_cast<float>(v["transGain"]));
+        if (v.hasProperty("transClip"))    setParamRawNormalized(apvts, "transClip", static_cast<float>(v["transClip"]));
+        if (v.hasProperty("width"))        setParamRawNormalized(apvts, "width", static_cast<float>(v["width"]));
+        if (v.hasProperty("monoBass"))     setParamRawNormalized(apvts, "monoBass", static_cast<float>(v["monoBass"]));
+        if (v.hasProperty("haasMs"))       setParamRawNormalized(apvts, "haasMs", static_cast<float>(v["haasMs"]));
+        if (v.hasProperty("revMix"))       setParamRawNormalized(apvts, "reverb", static_cast<float>(v["revMix"]));
+        if (v.hasProperty("revEarly"))     setParamRawNormalized(apvts, "revEarly", static_cast<float>(v["revEarly"]));
+        if (v.hasProperty("revSize"))      setParamRawNormalized(apvts, "revSize", static_cast<float>(v["revSize"]));
+        if (v.hasProperty("revLpf"))       setParamRawNormalized(apvts, "revLpf", static_cast<float>(v["revLpf"]));
+        if (v.hasProperty("revPreDelay"))  setParamRawNormalized(apvts, "revPreDelay", static_cast<float>(v["revPreDelay"]));
+        if (v.hasProperty("revHpf"))       setParamRawNormalized(apvts, "revHpf", static_cast<float>(v["revHpf"]));
         return;
     }
     if (cmd == "setBusFx")
@@ -564,10 +595,12 @@ void PanchathuryaAudioProcessorEditor::handleWebCommand(const juce::var& v)
                     s.gainDb = static_cast<float>(sv.getProperty("gainDb", s.gainDb));
                     s.pan = static_cast<float>(sv.getProperty("pan", s.pan));
                     s.tuneSemitones = static_cast<float>(sv.getProperty("tuneSemitones", s.tuneSemitones));
+                    s.slotSpeed = juce::jlimit(0.25f, 4.0f, static_cast<float>(sv.getProperty("slotSpeed", s.slotSpeed)));
                     s.startNorm = static_cast<float>(sv.getProperty("startNorm", s.startNorm));
                     s.endNorm = static_cast<float>(sv.getProperty("endNorm", s.endNorm));
                     s.attackMs = static_cast<float>(sv.getProperty("attackMs", s.attackMs));
                     s.releaseMs = static_cast<float>(sv.getProperty("releaseMs", s.releaseMs));
+                    s.loCutHz = juce::jlimit(20.0f, 2000.0f, static_cast<float>(sv.getProperty("loCutHz", s.loCutHz)));
                     s.cutoffHz = static_cast<float>(sv.getProperty("cutoffHz", s.cutoffHz));
                     s.resonance = static_cast<float>(sv.getProperty("resonance", s.resonance));
                     s.chokeGroup = static_cast<int>(sv.getProperty("chokeGroup", s.chokeGroup));

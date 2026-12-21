@@ -39,6 +39,17 @@ void MasterDSP::prepare(double sampleRate, int samplesPerBlock)
     haasBuffer.assign(static_cast<size_t>(currentSampleRate * 0.05) + 64, 0.0f);
     haasWritePos = 0;
 
+    const size_t flutterMax = static_cast<size_t>(currentSampleRate * 0.025) + 32;
+    flutterBufL.assign(flutterMax, 0.0f);
+    flutterBufR.assign(flutterMax, 0.0f);
+    flutterWritePos = 0;
+    flutterPhase = 0.0;
+
+    const size_t revPreMax = static_cast<size_t>(currentSampleRate * 0.25) + 64;
+    revPreBufL.assign(revPreMax, 0.0f);
+    revPreBufR.assign(revPreMax, 0.0f);
+    revPreWritePos = 0;
+
     const size_t maxDelay = static_cast<size_t>(currentSampleRate * 2.5) + 64;
     delayBufL.assign(maxDelay, 0.0f);
     delayBufR.assign(maxDelay, 0.0f);
@@ -54,9 +65,21 @@ void MasterDSP::reset()
     lofiLpL = lofiLpR = 0.0;
     lofiHpL = lofiHpR = 0.0;
     lofiHpPrevInL = lofiHpPrevInR = 0.0;
+    flutterPhase = 0.0;
+    std::fill(flutterBufL.begin(), flutterBufL.end(), 0.0f);
+    std::fill(flutterBufR.begin(), flutterBufR.end(), 0.0f);
+    flutterWritePos = 0;
     fastEnvL = fastEnvR = 0.0;
     slowEnvL = slowEnvR = 0.0;
+    mbLpL = mbLpR = 0.0;
     std::fill(haasBuffer.begin(), haasBuffer.end(), 0.0f);
+    haasWritePos = 0;
+    std::fill(revPreBufL.begin(), revPreBufL.end(), 0.0f);
+    std::fill(revPreBufR.begin(), revPreBufR.end(), 0.0f);
+    revPreWritePos = 0;
+    revLpL = revLpR = 0.0;
+    revHpL = revHpR = 0.0;
+    revHpPrevInL = revHpPrevInR = 0.0;
     std::fill(delayBufL.begin(), delayBufL.end(), 0.0f);
     std::fill(delayBufR.begin(), delayBufR.end(), 0.0f);
     lowShelf.reset();
@@ -81,15 +104,34 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
     auto* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : L;
 
     const float lofi = juce::jlimit(0.0f, 1.0f, params.lofi);
-    const float trans = juce::jlimit(0.0f, 1.0f, params.transient);
-    const float width = juce::jlimit(0.0f, 1.0f, params.width);
-    const float revAmt = juce::jlimit(0.0f, 1.0f, params.reverb);
-    const float drive = juce::jlimit(0.0f, 1.0f, params.drive);
+    const float lofiFreq = juce::jlimit(0.0f, 1.0f, params.lofiFreq);
+    const float lofiFlutter = juce::jlimit(0.0f, 1.0f, params.lofiFlutter);
+    const float lofiDrive = juce::jlimit(0.0f, 1.0f, params.lofiDrive);
 
-    const double lpFreq = 20000.0 - lofi * 17200.0;
+    const float trans = juce::jlimit(0.0f, 1.0f, params.transient);
+    const float transSustain = juce::jlimit(0.0f, 1.0f, params.transSustain);
+    const float transGain = juce::jlimit(0.0f, 1.0f, params.transGain);
+    const float transClip = juce::jlimit(0.0f, 1.0f, params.transClip);
+
+    const float width = juce::jlimit(0.0f, 1.0f, params.width);
+    const float monoBass = juce::jlimit(0.0f, 1.0f, params.monoBass);
+    const float haasAmt = juce::jlimit(0.0f, 1.0f, params.haasMs);
+
+    const float revAmt = juce::jlimit(0.0f, 1.0f, params.reverb);
+    const float revEarly = juce::jlimit(0.0f, 1.0f, params.revEarly);
+    const float revSize = juce::jlimit(0.0f, 1.0f, params.revSize);
+    const float revLpf = juce::jlimit(0.0f, 1.0f, params.revLpf);
+    const float revPreDelay = juce::jlimit(0.0f, 1.0f, params.revPreDelay);
+    const float revHpf = juce::jlimit(0.0f, 1.0f, params.revHpf);
+
+    const float totalDrive = juce::jlimit(0.0f, 1.0f, params.drive + lofiDrive * 0.65f);
+
+    const double lpFreq = 20000.0 - lofiFreq * 17200.0;
     const double lpCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * lpFreq / currentSampleRate);
-    const double hpFreq = 20.0 + lofi * 280.0;
+    const double hpFreq = 20.0 + lofiFreq * 280.0;
     const double hpCoeff = std::exp(-juce::MathConstants<double>::twoPi * hpFreq / currentSampleRate);
+    const double flutterInc = juce::MathConstants<double>::twoPi * 4.8 / currentSampleRate;
+    const int flutterSize = static_cast<int>(flutterBufL.size());
 
     const float sampleRateStep = 1.0f + lofi * 7.5f;
     const float bitLevels = std::pow(2.0f, 16.0f - lofi * 10.5f);
@@ -100,8 +142,10 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
     const double slowRel = std::exp(-1.0 / (0.140 * currentSampleRate));
 
     const float stereoSideGain = width * 2.0f;
-    const int haasDelaySamples = static_cast<int>(0.008 * currentSampleRate * juce::jmax(0.0f, width - 0.5f) * 2.0f);
+    const float haasNorm = juce::jmax(haasAmt, juce::jmax(0.0f, width - 0.5f) * 2.0f);
+    const int haasDelaySamples = static_cast<int>(0.015 * currentSampleRate * haasNorm);
     const int haasSize = static_cast<int>(haasBuffer.size());
+    const double mbCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * 180.0 / currentSampleRate);
 
     // Delay time from BPM
     const double bpm = params.hostBpm > 20.0 ? params.hostBpm : 120.0;
@@ -118,8 +162,8 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
         float xL = L[i];
         float xR = R[i];
 
-        // 1. TRANSIENT SHAPER
-        if (trans > 0.01f)
+        // 1. TRANSIENT SHAPER (Attack, Sustain, Gain, Soft Clip)
+        if (trans > 0.01f || std::abs(transSustain - 0.30f) > 0.01f)
         {
             const double absL = std::abs(xL);
             const double absR = std::abs(xR);
@@ -130,27 +174,73 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
 
             const double diffL = juce::jmax(0.0, fastEnvL - slowEnvL);
             const double diffR = juce::jmax(0.0, fastEnvR - slowEnvR);
-            xL *= juce::jmin(2.8f, 1.0f + static_cast<float>(diffL * 7.5 * trans));
-            xR *= juce::jmin(2.8f, 1.0f + static_cast<float>(diffR * 7.5 * trans));
+            const float susDelta = (transSustain - 0.30f) * 2.2f;
+            const float gL = juce::jlimit(0.45f, 2.8f, 1.0f + static_cast<float>(diffL * 7.5 * trans + slowEnvL * susDelta));
+            const float gR = juce::jlimit(0.45f, 2.8f, 1.0f + static_cast<float>(diffR * 7.5 * trans + slowEnvR * susDelta));
+            xL *= gL;
+            xR *= gR;
+        }
+        const float transTrim = 0.75f + transGain * 0.55f;
+        xL *= transTrim;
+        xR *= transTrim;
+        if (transClip > 0.02f)
+        {
+            const float cDrive = 1.0f + transClip * 2.4f;
+            const float norm = std::tanh(cDrive);
+            xL = std::tanh(xL * cDrive) / norm;
+            xR = std::tanh(xR * cDrive) / norm;
         }
 
-        // 2. ANALOG TAPE DRIVE
-        if (drive > 0.01f)
+        // 2. ANALOG TAPE DRIVE (Bus Drive + LoFi Tape Sat)
+        if (totalDrive > 0.01f)
         {
-            const float gDrive = 1.0f + drive * 3.5f;
+            const float gDrive = 1.0f + totalDrive * 3.5f;
             xL = std::tanh(xL * gDrive) / std::tanh(gDrive);
             xR = std::tanh(xR * gDrive) / std::tanh(gDrive);
         }
 
-        // 3. LO-FI
-        if (lofi > 0.01f)
+        // 3. LO-FI (Bitcrush/Decimate + Tone LP/HP + Tape Flutter)
+        if (flutterSize > 16)
         {
-            decimateCounter += 1.0f;
-            if (decimateCounter >= sampleRateStep)
+            flutterBufL[static_cast<size_t>(flutterWritePos)] = xL;
+            flutterBufR[static_cast<size_t>(flutterWritePos)] = xR;
+            if (lofiFlutter > 0.01f)
             {
-                decimateCounter -= sampleRateStep;
-                holdL = std::round(xL * bitLevels) / bitLevels;
-                holdR = std::round(xR * bitLevels) / bitLevels;
+                flutterPhase += flutterInc;
+                if (flutterPhase > juce::MathConstants<double>::twoPi)
+                    flutterPhase -= juce::MathConstants<double>::twoPi;
+                const double modSamples = (2.5 + 2.2 * lofiFlutter * std::sin(flutterPhase)) * (currentSampleRate * 0.001);
+                double readIdx = static_cast<double>(flutterWritePos) - modSamples;
+                if (readIdx < 0.0) readIdx += flutterSize;
+                const int i0 = static_cast<int>(readIdx) % flutterSize;
+                const int i1 = (i0 + 1) % flutterSize;
+                const float frac = static_cast<float>(readIdx - std::floor(readIdx));
+                const float flL = flutterBufL[static_cast<size_t>(i0)] + (flutterBufL[static_cast<size_t>(i1)] - flutterBufL[static_cast<size_t>(i0)]) * frac;
+                const float flR = flutterBufR[static_cast<size_t>(i0)] + (flutterBufR[static_cast<size_t>(i1)] - flutterBufR[static_cast<size_t>(i0)]) * frac;
+                const float flMix = juce::jlimit(0.0f, 1.0f, lofiFlutter * 0.85f);
+                xL = xL * (1.0f - flMix) + flL * flMix;
+                xR = xR * (1.0f - flMix) + flR * flMix;
+            }
+            flutterWritePos = (flutterWritePos + 1) % flutterSize;
+        }
+
+        const float lofiTone = juce::jmax(lofi, lofiFreq);
+        if (lofiTone > 0.01f)
+        {
+            if (lofi > 0.01f)
+            {
+                decimateCounter += 1.0f;
+                if (decimateCounter >= sampleRateStep)
+                {
+                    decimateCounter -= sampleRateStep;
+                    holdL = std::round(xL * bitLevels) / bitLevels;
+                    holdR = std::round(xR * bitLevels) / bitLevels;
+                }
+            }
+            else
+            {
+                holdL = xL;
+                holdR = xR;
             }
 
             const double satL = std::tanh(holdL * (1.0f + lofi * 1.4f));
@@ -164,12 +254,12 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
             lofiHpPrevInL = lofiLpL;
             lofiHpPrevInR = lofiLpR;
 
-            const float blend = juce::jmin(1.0f, lofi * 1.35f);
+            const float blend = juce::jmin(1.0f, lofiTone * 1.35f);
             xL = xL * (1.0f - blend) + static_cast<float>(lofiHpL) * blend;
             xR = xR * (1.0f - blend) + static_cast<float>(lofiHpR) * blend;
         }
 
-        // 4. STEREO WIDTH
+        // 4. STEREO WIDTH (Haas + M/S Width + Mono Bass)
         if (L != R)
         {
             if (haasSize > 0)
@@ -179,13 +269,21 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
                 {
                     int readPos = haasWritePos - haasDelaySamples;
                     if (readPos < 0) readPos += haasSize;
-                    xR = xR * 0.72f + haasBuffer[static_cast<size_t>(readPos)] * 0.28f;
+                    const float hWet = 0.28f * juce::jlimit(0.0f, 1.0f, haasNorm);
+                    xR = xR * (1.0f - hWet * 0.6f) + haasBuffer[static_cast<size_t>(readPos)] * hWet;
                 }
                 haasWritePos = (haasWritePos + 1) % haasSize;
             }
 
             const float mid = 0.5f * (xL + xR);
-            const float side = 0.5f * (xL - xR) * stereoSideGain;
+            float side = 0.5f * (xL - xR) * stereoSideGain;
+            if (monoBass > 0.01f)
+            {
+                mbLpL += mbCoeff * (static_cast<double>(side) - mbLpL);
+                const float sideLow = static_cast<float>(mbLpL);
+                const float sideHigh = side - sideLow;
+                side = sideHigh + sideLow * (1.0f - monoBass);
+            }
             xL = mid + side;
             xR = mid - side;
         }
@@ -254,20 +352,54 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
         }
     }
 
-    // 8. REVERB
+    // 8. REVERB (Mix, EarlyMix, Size, PreDelay, LPF, HPF)
     if (revAmt > 0.005f)
     {
         if (wetBuffer.getNumSamples() < numSamples)
             wetBuffer.setSize(2, numSamples, false, false, true);
 
-        wetBuffer.copyFrom(0, 0, buffer, 0, 0, numSamples);
-        if (buffer.getNumChannels() > 1)
-            wetBuffer.copyFrom(1, 0, buffer, 1, 0, numSamples);
-        else
-            wetBuffer.copyFrom(1, 0, buffer, 0, 0, numSamples);
+        const int preBufLen = static_cast<int>(revPreBufL.size());
+        const int preDelaySamples = preBufLen > 8
+            ? juce::jlimit(0, preBufLen - 2, static_cast<int>(revPreDelay * 0.14 * currentSampleRate))
+            : 0;
+        const int earlyDelaySamples = preBufLen > 8
+            ? juce::jlimit(1, preBufLen - 2, static_cast<int>(0.018 * currentSampleRate))
+            : 1;
+        const float earlyGain = revAmt * revEarly * 0.35f;
 
-        reverbParams.roomSize = 0.55f + revAmt * 0.40f;
-        reverbParams.damping = 0.55f - revAmt * 0.25f;
+        auto* wetL = wetBuffer.getWritePointer(0);
+        auto* wetR = wetBuffer.getWritePointer(1);
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float inL = L[i];
+            const float inR = (R != L) ? R[i] : inL;
+            if (preBufLen > 8)
+            {
+                revPreBufL[static_cast<size_t>(revPreWritePos)] = inL;
+                revPreBufR[static_cast<size_t>(revPreWritePos)] = inR;
+
+                int preIdx = revPreWritePos - preDelaySamples;
+                if (preIdx < 0) preIdx += preBufLen;
+                wetL[i] = revPreBufL[static_cast<size_t>(preIdx)];
+                wetR[i] = revPreBufR[static_cast<size_t>(preIdx)];
+
+                int eIdx = revPreWritePos - earlyDelaySamples;
+                if (eIdx < 0) eIdx += preBufLen;
+                L[i] += revPreBufL[static_cast<size_t>(eIdx)] * earlyGain;
+                if (R != L) R[i] += revPreBufR[static_cast<size_t>(eIdx)] * earlyGain;
+
+                revPreWritePos = (revPreWritePos + 1) % preBufLen;
+            }
+            else
+            {
+                wetL[i] = inL;
+                wetR[i] = inR;
+            }
+        }
+
+        reverbParams.roomSize = juce::jlimit(0.15f, 0.98f, 0.25f + revSize * 0.72f);
+        reverbParams.damping = juce::jlimit(0.05f, 0.95f, 1.0f - revLpf * 0.85f);
         reverbParams.wetLevel = 1.0f;
         reverbParams.dryLevel = 0.0f;
         reverb.setParameters(reverbParams);
@@ -276,12 +408,26 @@ void MasterDSP::process(juce::AudioBuffer<float>& buffer, const AdvancedFXParams
         juce::dsp::ProcessContextReplacing<float> ctx(wetBlock);
         reverb.process(ctx);
 
+        const double rLpFreq = 1200.0 + revLpf * 16800.0;
+        const double rLpCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * rLpFreq / currentSampleRate);
+        const double rHpFreq = 20.0 + revHpf * 650.0;
+        const double rHpCoeff = std::exp(-juce::MathConstants<double>::twoPi * rHpFreq / currentSampleRate);
+
         const float wetMix = revAmt * 0.65f;
         const float dryMix = 1.0f - revAmt * 0.20f;
         for (int i = 0; i < numSamples; ++i)
         {
-            L[i] = L[i] * dryMix + wetBuffer.getSample(0, i) * wetMix;
-            if (R != L) R[i] = R[i] * dryMix + wetBuffer.getSample(1, i) * wetMix;
+            double wL = wetL[i];
+            double wR = wetR[i];
+            const double hpL = rHpCoeff * (revHpL + wL - revHpPrevInL);
+            revHpPrevInL = wL; revHpL = hpL;
+            const double hpR = rHpCoeff * (revHpR + wR - revHpPrevInR);
+            revHpPrevInR = wR; revHpR = hpR;
+            revLpL += rLpCoeff * (hpL - revLpL);
+            revLpR += rLpCoeff * (hpR - revLpR);
+
+            L[i] = L[i] * dryMix + static_cast<float>(revLpL) * wetMix;
+            if (R != L) R[i] = R[i] * dryMix + static_cast<float>(revLpR) * wetMix;
         }
     }
 
