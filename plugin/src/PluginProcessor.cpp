@@ -9,7 +9,13 @@ PanchathuryaAudioProcessor::PanchathuryaAudioProcessor()
       apvts(*this, nullptr, "PARAMETERS", createParameterLayout())
 {
     packConfig = packManager.loadDefaultOrBundledPack();
+#if defined(FALCON_LICENSE_DISABLED) && (FALCON_LICENSE_DISABLED == 0)
+    // Hard-compiled customer release: lock authoring & ignore pack.json license overrides
+    packConfig.customerLocked = true;
+    packConfig.falconRequired = true;
+#else
     licenseManager.configure(packConfig.falconProductId, packConfig.falconLicenseUrl);
+#endif
     refreshActivationStatus();
     if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
         licensePollTimer.startTimer(1000);
@@ -191,7 +197,12 @@ void PanchathuryaAudioProcessor::loadExternalPack(const juce::File& packDir)
     {
         const juce::SpinLock::ScopedLockType sl(dataLock);
         packConfig = std::move(loaded);
+#if defined(FALCON_LICENSE_DISABLED) && (FALCON_LICENSE_DISABLED == 0)
+        packConfig.customerLocked = true;
+        packConfig.falconRequired = true;
+#else
         licenseManager.configure(packConfig.falconProductId, packConfig.falconLicenseUrl);
+#endif
         activePresetIndex.store(0, std::memory_order_relaxed);
     }
     refreshActivationStatus();
@@ -388,11 +399,11 @@ double PanchathuryaAudioProcessor::getEffectiveBpm() const noexcept
 
 bool PanchathuryaAudioProcessor::isLicenseRequired() const noexcept
 {
-#ifdef FALCON_LICENSE_DISABLED
-    if (FALCON_LICENSE_DISABLED == 0)
-        return true;
-#endif
+#if defined(FALCON_LICENSE_DISABLED) && (FALCON_LICENSE_DISABLED == 0)
+    return true;
+#else
     return packConfig.falconRequired;
+#endif
 }
 
 bool PanchathuryaAudioProcessor::refreshActivationStatus()
@@ -708,10 +719,34 @@ void PanchathuryaAudioProcessor::getStateInformation(juce::MemoryBlock& destData
 {
     auto state = apvts.copyState();
     state.setProperty("activePreset", activePresetIndex.load(std::memory_order_relaxed), nullptr);
-    if (packConfig.packDirectory.isDirectory())
+    if (!packConfig.customerLocked && packConfig.packDirectory.isDirectory())
         state.setProperty("externalPackDir", packConfig.packDirectory.getFullPathName(), nullptr);
-    if (customBgImageFile.existsAsFile())
+    if (!packConfig.customerLocked && customBgImageFile.existsAsFile())
         state.setProperty("customBgImage", customBgImageFile.getFullPathName(), nullptr);
+
+    // Persist active preset's Thala Sequencer edits across DAW save/reload
+    const auto activeSnap = getActivePresetSnapshot();
+    auto* seqObj = new juce::DynamicObject();
+    seqObj->setProperty("rateDivision", activeSnap.seq.rateDivision);
+    seqObj->setProperty("swing", activeSnap.seq.swing);
+    seqObj->setProperty("stepCount", activeSnap.seq.stepCount);
+    seqObj->setProperty("timeSignature", activeSnap.seq.timeSignature);
+    juce::Array<juce::var> lanesArr;
+    for (const auto& ln : activeSnap.seq.lanes)
+    {
+        auto* lObj = new juce::DynamicObject();
+        lObj->setProperty("targetSlot", ln.targetSlot);
+        lObj->setProperty("muted", ln.muted);
+        lObj->setProperty("solo", ln.solo);
+        juce::Array<juce::var> stArr;
+        for (int st = 0; st < juce::jlimit(2, kMaxSeqSteps, activeSnap.seq.stepCount); ++st)
+            stArr.add(static_cast<int>(ln.steps[static_cast<size_t>(st)]));
+        lObj->setProperty("steps", stArr);
+        lanesArr.add(juce::var(lObj));
+    }
+    seqObj->setProperty("lanes", lanesArr);
+    state.setProperty("activeSeqJson", juce::JSON::toString(juce::var(seqObj), true), nullptr);
+
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     copyXmlToBinary(*xml, destData);
 }
@@ -722,13 +757,13 @@ void PanchathuryaAudioProcessor::setStateInformation(const void* data, int sizeI
     if (xmlState != nullptr && xmlState->hasTagName(apvts.state.getType()))
     {
         auto tree = juce::ValueTree::fromXml(*xmlState);
-        if (tree.hasProperty("externalPackDir"))
+        if (!packConfig.customerLocked && tree.hasProperty("externalPackDir"))
         {
             juce::File extDir(tree.getProperty("externalPackDir").toString());
             if (extDir.isDirectory())
                 loadExternalPack(extDir);
         }
-        if (tree.hasProperty("customBgImage"))
+        if (!packConfig.customerLocked && tree.hasProperty("customBgImage"))
         {
             juce::File bgFile(tree.getProperty("customBgImage").toString());
             if (bgFile.existsAsFile())
@@ -737,6 +772,41 @@ void PanchathuryaAudioProcessor::setStateInformation(const void* data, int sizeI
         if (tree.hasProperty("activePreset"))
             selectPreset(static_cast<int>(tree.getProperty("activePreset")));
         apvts.replaceState(tree);
+
+        if (tree.hasProperty("activeSeqJson"))
+        {
+            auto seqVar = juce::JSON::parse(tree.getProperty("activeSeqJson").toString());
+            if (seqVar.isObject())
+            {
+                SequencerPattern seq = getActivePresetSnapshot().seq;
+                seq.rateDivision = static_cast<int>(seqVar.getProperty("rateDivision", seq.rateDivision));
+                seq.swing = static_cast<float>(seqVar.getProperty("swing", seq.swing));
+                seq.stepCount = juce::jlimit(2, kMaxSeqSteps, static_cast<int>(seqVar.getProperty("stepCount", seq.stepCount)));
+                seq.timeSignature = seqVar.getProperty("timeSignature", seq.timeSignature).toString();
+                if (auto* lanes = seqVar.getProperty("lanes", juce::var()).getArray())
+                {
+                    seq.lanes.clear();
+                    for (int l = 0; l < juce::jmin(kMaxSeqLanes, lanes->size()); ++l)
+                    {
+                        auto lv = (*lanes)[l];
+                        if (!lv.isObject()) continue;
+                        StepLane ln;
+                        ln.targetSlot = juce::jlimit(0, kNumSlots - 1, static_cast<int>(lv.getProperty("targetSlot", 24 + (l % 12))));
+                        ln.muted = static_cast<bool>(lv.getProperty("muted", false));
+                        ln.solo = static_cast<bool>(lv.getProperty("solo", false));
+                        if (auto* stArr = lv.getProperty("steps", juce::var()).getArray())
+                        {
+                            for (int s = 0; s < juce::jmin(kMaxSeqSteps, stArr->size()); ++s)
+                                ln.steps[static_cast<size_t>(s)] = static_cast<uint8_t>(static_cast<int>((*stArr)[s]));
+                        }
+                        seq.lanes.push_back(std::move(ln));
+                    }
+                    if (seq.lanes.empty())
+                        seq.lanes.resize(4);
+                }
+                updateSequencerPattern(seq);
+            }
+        }
         packChangedFlag.store(true, std::memory_order_relaxed);
     }
 }

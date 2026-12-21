@@ -17,6 +17,17 @@ static juce::String getMimeForPath(const juce::String& path)
     return "application/octet-stream";
 }
 
+static juce::String detectImageMime(const void* data, size_t size)
+{
+    const auto* b = static_cast<const unsigned char*>(data);
+    if (size >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF)
+        return "image/jpeg";
+    if (size >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+        && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P')
+        return "image/webp";
+    return "image/png";
+}
+
 static std::vector<std::byte> toByteVec(const void* data, size_t size)
 {
     const auto* ptr = static_cast<const std::byte*>(data);
@@ -41,11 +52,6 @@ PanchathuryaAudioProcessorEditor::PanchathuryaAudioProcessorEditor(PanchathuryaA
 #if JUCE_WEB_BROWSER
     lastActivatedState = audioProcessor.refreshActivationStatus();
 
-    auto userDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-                           .getChildFile("Panchathurya3")
-                           .getChildFile("WebView2");
-    userDataDir.createDirectory();
-
     auto opts = juce::WebBrowserComponent::Options{}
         .withKeepPageLoadedWhenBrowserIsHidden()
         .withNativeIntegrationEnabled(true)
@@ -54,6 +60,11 @@ PanchathuryaAudioProcessorEditor::PanchathuryaAudioProcessorEditor(PanchathuryaA
         .withEventListener("uiCmd", [this](const juce::var& v) { handleWebCommand(v); });
 
    #if JUCE_WINDOWS
+    auto userDataDir = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                           .getChildFile("Panchathurya3")
+                           .getChildFile("WebView2");
+    userDataDir.createDirectory();
+
     opts = opts.withBackend(juce::WebBrowserComponent::Options::Backend::webview2)
                .withWinWebView2Options(
                    juce::WebBrowserComponent::Options::WinWebView2{}
@@ -133,7 +144,10 @@ std::optional<juce::WebBrowserComponent::Resource> PanchathuryaAudioProcessorEdi
             {
                 juce::MemoryBlock mb;
                 if (stageFile.loadFileAsData(mb))
-                    return juce::WebBrowserComponent::Resource{ toByteVec(mb.getData(), mb.getSize()), "image/png" };
+                    return juce::WebBrowserComponent::Resource{
+                        toByteVec(mb.getData(), mb.getSize()),
+                        detectImageMime(mb.getData(), mb.getSize())
+                    };
             }
         }
         // 2. Runtime user-picked customStageImage
@@ -152,7 +166,10 @@ std::optional<juce::WebBrowserComponent::Resource> PanchathuryaAudioProcessorEdi
             {
                 int sz = 0;
                 if (const char* ptr = BinaryData::getNamedResource(BinaryData::namedResourceList[i], sz))
-                    return juce::WebBrowserComponent::Resource{ toByteVec(ptr, static_cast<size_t>(sz)), "image/png" };
+                    return juce::WebBrowserComponent::Resource{
+                        toByteVec(ptr, static_cast<size_t>(sz)),
+                        detectImageMime(ptr, static_cast<size_t>(sz))
+                    };
             }
         }
         return std::nullopt;
@@ -167,7 +184,10 @@ std::optional<juce::WebBrowserComponent::Resource> PanchathuryaAudioProcessorEdi
             {
                 juce::MemoryBlock mb;
                 if (awardFile.loadFileAsData(mb))
-                    return juce::WebBrowserComponent::Resource{ toByteVec(mb.getData(), mb.getSize()), "image/png" };
+                    return juce::WebBrowserComponent::Resource{
+                        toByteVec(mb.getData(), mb.getSize()),
+                        detectImageMime(mb.getData(), mb.getSize())
+                    };
             }
         }
         if (cfg.customAwardImage.isValid())
@@ -227,17 +247,41 @@ void PanchathuryaAudioProcessorEditor::pushFullState(const juce::String& falconM
     root->setProperty("packPath", cfg.packDirectory.isDirectory() ? cfg.packDirectory.getFullPathName() : "Bundled Panchathurya Pack");
     root->setProperty("falconRequired", audioProcessor.isLicenseRequired());
     root->setProperty("falconLocked", audioProcessor.isLicenseRequired() && !audioProcessor.isPluginActivated());
-    root->setProperty("falconProductId", cfg.falconProductId);
+    root->setProperty("falconProductId", audioProcessor.getLicenseManager().getProductId());
     root->setProperty("falconMachineId", panchathurya::LicenseManager::getMachineId());
     if (cfg.savedThalaPatterns.isArray())
         root->setProperty("savedThalaPatterns", cfg.savedThalaPatterns);
     if (falconMsg.isNotEmpty())
         root->setProperty("falconMessage", falconMsg);
 
+    const int activeIdx = audioProcessor.getActivePresetIndex();
+    const int liveKeyRoot = static_cast<int>(apvts.getRawParameterValue("keyRoot")->load());
+    const int liveKeyScale = static_cast<int>(apvts.getRawParameterValue("keyScale")->load());
+    const int liveSpeedIdx = static_cast<int>(apvts.getRawParameterValue("speedIndex")->load());
+    const int liveOctShift = static_cast<int>(apvts.getRawParameterValue("octaveShift")->load());
+    const bool liveSeqPlay = apvts.getRawParameterValue("seqPlay")->load() > 0.5f;
+
     root->setProperty("bpm", audioProcessor.getEffectiveBpm());
     const bool isMan = apvts.getRawParameterValue("tempoMode")->load() > 0.5f;
     root->setProperty("tempoMode", isMan ? "manual" : "host");
-    root->setProperty("activePresetIdx", audioProcessor.getActivePresetIndex());
+    root->setProperty("activePresetIdx", activeIdx);
+    root->setProperty("octaveShift", liveOctShift);
+    root->setProperty("seqPlay", liveSeqPlay);
+
+    const auto liveMods = audioProcessor.getModifiers();
+    juce::DynamicObject::Ptr modsObj = new juce::DynamicObject();
+    modsObj->setProperty("halfTime", liveMods.halfTime);
+    modsObj->setProperty("doubleTime", liveMods.doubleTime);
+    modsObj->setProperty("reverse", liveMods.reverse);
+    modsObj->setProperty("pitchDrop", liveMods.pitchDrop);
+    modsObj->setProperty("octaveUp", liveMods.octaveUp);
+    modsObj->setProperty("stutter8", liveMods.stutter8);
+    modsObj->setProperty("stutter16", liveMods.stutter16);
+    modsObj->setProperty("variation", liveMods.variation);
+    modsObj->setProperty("tapeStop", liveMods.tapeStop);
+    modsObj->setProperty("pitchRise", liveMods.pitchRise);
+    modsObj->setProperty("articulation", liveMods.articulation);
+    root->setProperty("modifiers", juce::var(modsObj.get()));
 
     const auto initTab = juce::SystemStats::getEnvironmentVariable("PANCHATHURYA_INIT_TAB", "");
     if (initTab.isNotEmpty())
@@ -277,8 +321,11 @@ void PanchathuryaAudioProcessorEditor::pushFullState(const juce::String& falconM
     root->setProperty("bus", juce::var(busObj.get()));
 
     juce::Array<juce::var> presetsArr;
+    int presetIdxCounter = 0;
     for (const auto& p : cfg.presets)
     {
+        const bool isActivePreset = (presetIdxCounter == activeIdx);
+        ++presetIdxCounter;
         auto* pObj = new juce::DynamicObject();
         pObj->setProperty("id", p.id);
         pObj->setProperty("name", p.name);
@@ -286,13 +333,13 @@ void PanchathuryaAudioProcessorEditor::pushFullState(const juce::String& falconM
         pObj->setProperty("variation", p.variation.isNotEmpty() ? p.variation : "Loops");
         pObj->setProperty("category", p.category);
         pObj->setProperty("favorite", p.favorite);
-        pObj->setProperty("keyRoot", p.keyRoot);
-        pObj->setProperty("keyScale", p.keyScale);
-        pObj->setProperty("speedIndex", p.speedIndex);
-        pObj->setProperty("lofi", lofiVal);
-        pObj->setProperty("transient", transVal);
-        pObj->setProperty("width", widthVal);
-        pObj->setProperty("reverb", revVal);
+        pObj->setProperty("keyRoot", isActivePreset ? liveKeyRoot : p.keyRoot);
+        pObj->setProperty("keyScale", isActivePreset ? liveKeyScale : p.keyScale);
+        pObj->setProperty("speedIndex", isActivePreset ? liveSpeedIdx : p.speedIndex);
+        pObj->setProperty("lofi", isActivePreset ? lofiVal : p.lofi);
+        pObj->setProperty("transient", isActivePreset ? transVal : p.transient);
+        pObj->setProperty("width", isActivePreset ? widthVal : p.width);
+        pObj->setProperty("reverb", isActivePreset ? revVal : p.reverb);
 
         auto* seqObj = new juce::DynamicObject();
         seqObj->setProperty("rateDivision", p.seq.rateDivision);

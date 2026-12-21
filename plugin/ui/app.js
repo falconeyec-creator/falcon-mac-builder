@@ -1676,27 +1676,32 @@ async function initLaunchpadMidi(fromUserClick = false) {
     const attach = () => {
       const inputs = Array.from(access.inputs.values());
       inputs.forEach((inp) => {
+        const isLaunchpad = /launchpad/i.test(inp.name || '');
         inp.onmidimessage = (ev) => {
           const [status, d1, d2] = ev.data || [];
           const cmd = status & 0xf0;
           if (cmd === 0x90 && d2 > 0) {
             // Launchpad Play/Stop toggle (note 89 or 19)
-            if (d1 === 89 || d1 === 19) { toggleSequencerPlay(); return; }
-            // Launchpad Programmer 8x8 step toggle (rows 81..88, 71..78, 61..68, 51..58)
-            const progRows = [81, 71, 61, 51];
-            for (let r = 0; r < progRows.length; r++) {
-              if (d1 >= progRows[r] && d1 < progRows[r] + 8) {
-                const seq = normalizeSeqPattern(currentPreset().sequencer);
-                const col = d1 - progRows[r];
-                if (r < seq.lanes.length && col < seq.stepCount) {
-                  seq.lanes[r].steps[col] = (seq.lanes[r].steps[col] + 1) % 3;
-                  sendNative('updateSeq', { sequencer: seq });
-                  renderSequencerGrid();
-                  syncLaunchpadLeds();
-                  return;
+            if (isLaunchpad && (d1 === 89 || d1 === 19)) { toggleSequencerPlay(); return; }
+            // Launchpad Programmer 8x8 step toggle ONLY for actual Launchpad hardware while Sequencer is open
+            if (isLaunchpad && state.viewMode === 'seq') {
+              const progRows = [81, 71, 61, 51];
+              for (let r = 0; r < progRows.length; r++) {
+                if (d1 >= progRows[r] && d1 < progRows[r] + 8) {
+                  const seq = normalizeSeqPattern(currentPreset().sequencer);
+                  const col = d1 - progRows[r];
+                  if (r < seq.lanes.length && col < seq.stepCount) {
+                    seq.lanes[r].steps[col] = (seq.lanes[r].steps[col] + 1) % 3;
+                    sendNative('updateSeq', { sequencer: seq });
+                    renderSequencerGrid();
+                    syncLaunchpadLeds();
+                    return;
+                  }
                 }
               }
             }
+            // Avoid double-triggering notes inside DAW plugins (DAW MIDI already routes directly to C++ processBlock)
+            if (isNativePlugin) return;
             // Lane triggers (notes 24..35)
             const seq = normalizeSeqPattern(currentPreset().sequencer);
             if (d1 >= 24 && d1 < 24 + seq.lanes.length) {
@@ -1710,8 +1715,13 @@ async function initLaunchpadMidi(fromUserClick = false) {
               selectSlot(slotIdx);
               audio.triggerSlot(currentPreset().slots[slotIdx], currentPreset().slots, d2 / 127);
             }
+          } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
+            if (!isNativePlugin && d1 >= 48 && d1 <= 83) {
+              const slotIdx = d1 - 48;
+              if (currentPreset().slots[slotIdx]?.isLoop) audio.stopSlot(slotIdx);
+            }
           } else if (cmd === 0xb0 && d1 === 104 && d2 >= 64) {
-            toggleSequencerPlay();
+            if (!isNativePlugin || isLaunchpad) toggleSequencerPlay();
           }
         };
       });
@@ -2714,7 +2724,7 @@ function bindEvents() {
   };
   const heldKeys = new Set();
   window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable || state.falconLocked) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && !state.customerLocked && !isNativePlugin) {
       e.preventDefault();
       clearSlotWav(state.selectedSlot);
@@ -2842,6 +2852,22 @@ async function init() {
 
       if (st.fx) Object.assign(audio.fxDetail, st.fx);
       if (st.bus) Object.assign(audio.busFx, st.bus);
+      if (st.modifiers && typeof st.modifiers === 'object') {
+        Object.assign(audio.mods, st.modifiers);
+        refreshModifierButtons();
+      }
+      if (st.octaveShift !== undefined) {
+        const octEl = document.getElementById('selOctaveShift');
+        if (octEl) octEl.value = String(st.octaveShift);
+      }
+      if (st.seqPlay !== undefined) {
+        state.seqPlaying = Boolean(st.seqPlay);
+        const seqBtn = document.getElementById('btnSeqPlay');
+        if (seqBtn) {
+          seqBtn.innerHTML = state.seqPlaying ? `${SVG_ICONS.stop}<span>Stop Thala</span>` : `${SVG_ICONS.play}<span>Play Thala</span>`;
+          seqBtn.classList.toggle('active', state.seqPlaying);
+        }
+      }
 
       const stIn = document.getElementById('stageTempoInput');
       const sqIn = document.getElementById('seqBpmInput');

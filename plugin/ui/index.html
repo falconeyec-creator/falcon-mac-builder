@@ -650,17 +650,17 @@
         </div>
         <div class="export-modes">
           <label class="mode-option">
-            <input type="radio" name="exportMode" value="fast-vst3" checked />
+            <input type="radio" name="exportMode" value="compile-custom" checked />
             <div>
-              <strong>Instant Export: Standalone + VST3 + Windows Pro Tools AAX + Setup.exe</strong>
-              <small>Packages self-contained Windows <code>.vst3</code>, Standalone <code>.exe</code>, Windows AAX (<code>.aaxplugin</code>), Inno Setup installer &amp; macOS AU/VST3 GitHub Actions Kit.</small>
+              <strong>Compile Dedicated Native Binary — Recommended for Customer Release (Anti-Bypass Protection)</strong>
+              <small>Hard-compiles C++ engine with your exact Plugin Name, unique Plugin ID, <code>FALCON_LICENSE_DISABLED=0</code> anti-crack lock, embedded artwork, Windows VST3 + Standalone + AAX + <code>Setup.exe</code>.</small>
             </div>
           </label>
           <label class="mode-option">
-            <input type="radio" name="exportMode" value="compile-custom" />
+            <input type="radio" name="exportMode" value="fast-vst3" />
             <div>
-              <strong>Compile Dedicated Native Binary (CMake + VS2022 + AAX SDK + Inno Setup)</strong>
-              <small>Recompiles C++ engine with unique Plugin ID, custom Falcon Access Product ID, embedded artwork, Windows AAX &amp; Installer <code>Setup.exe</code>.</small>
+              <strong>Instant Export (Fast Local Dev Testing Only)</strong>
+              <small>Quickly packages template binaries for local testing. <em>(Note: If Falcon Access Activation is enabled, Studio automatically upgrades to Dedicated Native Compile for full anti-bypass protection.)</em></small>
             </div>
           </label>
           <label class="mode-option">
